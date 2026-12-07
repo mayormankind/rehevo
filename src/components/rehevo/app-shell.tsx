@@ -3,10 +3,24 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Menu, X, ChevronDown } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { createClient } from "@/lib/supabase/client";
+import { Menu, X, ChevronDown, LogOut, Settings } from "lucide-react";
+
+async function signOut() {
+  const supabase = createClient();
+  await supabase.auth.signOut();
+  window.location.href = "/login";
+}
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Prepare" },
@@ -49,6 +63,7 @@ function AppNav() {
 }
 
 function UserChip({ displayName }: { displayName: string }) {
+  const router = useRouter();
   const initials = displayName
     .split(" ")
     .map((n) => n[0])
@@ -57,24 +72,43 @@ function UserChip({ displayName }: { displayName: string }) {
     .slice(0, 2);
 
   return (
-    <Link
-      href="/settings"
-      className="hidden md:flex items-center gap-2.5 group"
-      aria-label="Account settings"
-    >
-      <span
-        className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0"
-        style={{
-          background: "linear-gradient(135deg, #F59E3B 0%, #B06A1A 100%)",
-        }}
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className="hidden md:flex items-center gap-2.5 group cursor-pointer outline-none"
+        aria-label="Account menu"
       >
-        <span className="text-[10px] font-medium text-ink-950">{initials}</span>
-      </span>
-      <span className="text-xs text-surface-light/80 group-hover:text-surface-light transition-colors max-w-[120px] truncate">
-        {displayName}
-      </span>
-      <ChevronDown className="w-3.5 h-3.5 text-surface-light/40 group-hover:text-surface-light/70 transition-colors" />
-    </Link>
+        <span
+          className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0"
+          style={{
+            background: "linear-gradient(135deg, #F59E3B 0%, #B06A1A 100%)",
+          }}
+        >
+          <span className="text-[10px] font-medium text-ink-950">{initials}</span>
+        </span>
+        <span className="text-xs text-surface-light/80 group-hover:text-surface-light transition-colors max-w-[120px] truncate">
+          {displayName}
+        </span>
+        <ChevronDown className="w-3.5 h-3.5 text-surface-light/40 group-hover:text-surface-light/70 transition-colors" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={8} className="w-44">
+        <DropdownMenuItem
+          className="cursor-pointer"
+          onClick={() => router.push("/settings")}
+        >
+          <Settings className="w-3.5 h-3.5" />
+          Account settings
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          variant="destructive"
+          className="cursor-pointer"
+          onClick={signOut}
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -124,6 +158,13 @@ function MobileNav({ displayName }: { displayName: string }) {
             </p>
             <p className="text-sm text-surface-light/70 mt-0.5">{displayName}</p>
           </div>
+          <button
+            onClick={signOut}
+            className="px-4 py-3 text-sm text-left tracking-wide text-error/70 hover:text-error hover:bg-error/5 rounded-lg flex items-center gap-3 transition-colors duration-200 cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Sign out
+          </button>
         </div>
       )}
     </div>

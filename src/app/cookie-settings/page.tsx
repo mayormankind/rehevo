@@ -51,7 +51,7 @@ export default function CookieSettingsPage() {
           Cookie Settings
         </h1>
         <p className="text-sm text-foreground/50 leading-relaxed mb-12">
-          Last updated: September 2026
+          Last updated: September {new Date().getFullYear()}
         </p>
 
         <div className="flex flex-col gap-10">
