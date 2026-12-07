@@ -1,33 +1,44 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
-import { Mic, Keyboard, LogOut, Lock, Send } from "lucide-react";
+import { Mic, MicOff, Keyboard, LogOut, Lock, Send, Check } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { getScenario } from "@/lib/constants/scenarios";
-import { getNextAIResponse } from "@/lib/ai/mock-engine"; // fallback only
+import { getNextAIResponse } from "@/lib/ai/mock-engine"; // text-mode fallback only
 import type { RehearsalSession, RehearsalTurn } from "@/types/rehearsal";
-import type { TurnMessage } from "@/lib/ai/openai-engine";
 
 const TOTAL_QUESTIONS = 5;
+const REALTIME_CALLS_URL = "https://api.openai.com/v1/realtime/calls";
+const AI_TIMEOUT_MS = 15_000;
 
+/*
+ * Voice-first state machine:
+ *   ready → connecting → ai_thinking → ai_speaking → listening
+ *     → user_speaking → ai_thinking → … → completed
+ * `processing` is only used by the typed/text fallback path.
+ */
 type RoomState =
   | "ready"
+  | "connecting"
+  | "ai_thinking"
+  | "ai_speaking"
   | "listening"
-  | "speaking"
+  | "user_speaking"
   | "processing"
-  | "responding"
   | "completed";
 
 const STATE_LABEL: Record<RoomState, string> = {
   ready: "Ready",
+  connecting: "Connecting",
+  ai_thinking: "Thinking",
+  ai_speaking: "Speaking",
   listening: "Listening",
-  speaking: "Speaking",
+  user_speaking: "You're speaking",
   processing: "Thinking",
-  responding: "Responding",
   completed: "Complete",
 };
 
@@ -85,82 +96,38 @@ function formatElapsed(seconds: number) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-/* ------------------------------------------------------------------ */
-/*  Speech recognition shim — cross-browser                           */
-/* ------------------------------------------------------------------ */
-
-// Minimal type declarations for the Web Speech API so we don't depend
-// on a specific @types/web version or TypeScript target.
-interface SpeechRecognitionResultItem {
-  readonly transcript: string;
-  readonly confidence: number;
-}
-interface SpeechRecognitionResult {
-  readonly [index: number]: SpeechRecognitionResultItem;
-  readonly length: number;
-  readonly isFinal: boolean;
-}
-interface SpeechRecognitionResultList {
-  readonly [index: number]: SpeechRecognitionResult;
-  readonly length: number;
-}
-interface SpeechRecognitionEvent extends Event {
-  readonly results: SpeechRecognitionResultList;
-}
-interface SpeechRecognitionInstance extends EventTarget {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onresult: ((e: SpeechRecognitionEvent) => void) | null;
-  onerror: ((e: Event) => void) | null;
-  onend: (() => void) | null;
-  start(): void;
-  stop(): void;
-}
-type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
-
-function getSpeechRecognition(): SpeechRecognitionCtor | null {
-  if (typeof window === "undefined") return null;
-  const w = window as typeof window & {
-    SpeechRecognition?: SpeechRecognitionCtor;
-    webkitSpeechRecognition?: SpeechRecognitionCtor;
-  };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+// Realtime server events we care about (subset — the channel emits many more)
+interface RealtimeEvent {
+  type: string;
+  response_id?: string;
+  item_id?: string;
+  transcript?: string;
+  delta?: string;
+  response?: { status?: string };
 }
 
 /* ------------------------------------------------------------------ */
-/*  AI fetch — calls /api/ai/turn, falls back to mock on error        */
+/*  Text-mode fallback — /api/ai/turn, used when realtime is down      */
 /* ------------------------------------------------------------------ */
 
 async function fetchAIPrompt(
+  sessionId: string,
   scenarioId: string,
-  context: string | null,
-  goal: string | null,
-  difficulty: number,
-  turns: TurnMessage[],
-  isFirstQuestion: boolean
+  aiTurnCount: number
 ): Promise<string> {
   try {
     const res = await fetch("/api/ai/turn", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        scenarioId,
-        context,
-        goal,
-        difficulty,
-        turns,
-        isFirstQuestion,
-      }),
+      body: JSON.stringify({ sessionId }),
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`AI API ${res.status}`);
     const data = (await res.json()) as { prompt?: string };
     if (!data.prompt) throw new Error("Empty prompt");
     return data.prompt;
   } catch {
-    // Graceful fallback — mock keeps the room functional without a key
-    const aiCount = turns.filter((t) => t.role === "ai").length;
-    return getNextAIResponse(scenarioId, aiCount);
+    return getNextAIResponse(scenarioId, aiTurnCount);
   }
 }
 
@@ -184,39 +151,56 @@ export default function RehearsalRoomClient({
   const scenario = getScenario(initialSession.scenario_id);
 
   const initialAiTurns = initialTurns.filter((t) => t.role === "ai");
+  const initialUserTurns = initialTurns.filter((t) => t.role === "user");
+  const isCompleted = initialSession.status === "completed";
+  const answeredAll = !isCompleted && initialUserTurns.length >= TOTAL_QUESTIONS;
+  const pendingAI =
+    !isCompleted && !answeredAll && initialTurns.at(-1)?.role === "user";
   const resumable =
-    initialSession.status !== "completed" && initialAiTurns.length > 0;
+    !isCompleted && !answeredAll && !pendingAI && initialAiTurns.length > 0;
 
-  // ── State ──────────────────────────────────────────────────────────
   const [state, setState] = useState<RoomState>(
-    initialSession.status === "completed"
+    isCompleted
       ? "completed"
-      : resumable
-        ? "listening"
-        : "ready"
+      : answeredAll
+        ? "processing"
+        : "ready" // resumable/pendingAI land on ready — reconnect needs a user gesture for audio
   );
   const [questionIndex, setQuestionIndex] = useState(initialAiTurns.length);
-  const [turnCount, setTurnCount] = useState(initialTurns.length);
   const [currentPrompt, setCurrentPrompt] = useState(
     initialAiTurns.at(-1)?.content ?? ""
   );
-  const [speaking, setSpeaking] = useState(false);
+
+  // Voice mode — realtime WebRTC session is live
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [muted, setMuted] = useState(false);
+  // Interim (unstable) vs finalized transcript tiers
+  const [interimUserText, setInterimUserText] = useState("");
+  const [interimAiText, setInterimAiText] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Text fallback controls
   const [typedOpen, setTypedOpen] = useState(false);
   const [userResponse, setUserResponse] = useState("");
+
   const [elapsed, setElapsed] = useState(0);
   const [exiting, setExiting] = useState(false);
 
-  // Accumulate conversation for context-aware AI prompts
-  const [conversationTurns, setConversationTurns] = useState<TurnMessage[]>(
-    initialTurns.map((t) => ({
-      role: t.role as "user" | "ai",
-      content: t.content,
-    }))
-  );
+  // ── Refs — WebRTC + counters that async handlers must read fresh ────
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const dcRef = useRef<RTCDataChannel | null>(null);
+  const micTrackRef = useRef<MediaStreamTrack | null>(null);
+  const audioElRef = useRef<HTMLAudioElement | null>(null);
+  const stateRef = useRef<RoomState>(state);
+  const turnCountRef = useRef(initialTurns.length);
+  const userTurnsRef = useRef(initialUserTurns.length);
+  const aiTranscriptRef = useRef(""); // accumulates current AI response text
+  const completedRef = useRef(false);
+  const recoveredRef = useRef(false);
 
-  // Refs for stale-closure safety in async handlers
-  const speakingRef = useRef(false);
-  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   // ── Redirect completed sessions ────────────────────────────────────
   useEffect(() => {
@@ -239,50 +223,58 @@ export default function RehearsalRoomClient({
   }, [initialSession.started_at]);
 
   // ── DB helpers ─────────────────────────────────────────────────────
-  const insertTurn = async (
-    turnNumber: number,
-    role: "user" | "ai",
-    content: string
-  ) => {
+  const insertTurn = async (role: "user" | "ai", content: string) => {
+    const num = turnCountRef.current;
+    turnCountRef.current += 1;
     await supabase.from("rehearsal_turns").insert({
       session_id: sessionId,
-      turn_number: turnNumber,
+      turn_number: num,
       role,
       content,
     });
   };
 
-  // ── Rehearsal lifecycle ────────────────────────────────────────────
-  const startRehearsal = async () => {
-    setState("processing"); // "Thinking..." while AI generates opener
-
-    await supabase
-      .from("rehearsal_sessions")
-      .update({ status: "listening", started_at: new Date().toISOString() })
-      .eq("id", sessionId);
-
-    const prompt = await fetchAIPrompt(
-      initialSession.scenario_id,
-      initialSession.context ?? null,
-      initialSession.goal ?? null,
-      initialSession.difficulty ?? 3,
-      [],
-      true // first question
-    );
-
-    await insertTurn(turnCount, "ai", prompt);
-    const nextTurns: TurnMessage[] = [{ role: "ai", content: prompt }];
-    setConversationTurns(nextTurns);
-    setTurnCount((n) => n + 1);
-    setQuestionIndex(1);
-    setCurrentPrompt(prompt);
-
-    setState("responding");
-    await new Promise((r) => setTimeout(r, 800));
-    setState("listening");
+  // ── Teardown ───────────────────────────────────────────────────────
+  const teardownVoice = () => {
+    try {
+      dcRef.current?.close();
+    } catch {}
+    try {
+      pcRef.current?.close();
+    } catch {}
+    try {
+      micTrackRef.current?.stop();
+    } catch {}
+    if (audioElRef.current) {
+      audioElRef.current.srcObject = null;
+    }
+    dcRef.current = null;
+    pcRef.current = null;
+    micTrackRef.current = null;
+    setVoiceMode(false);
   };
 
+  // Unmount cleanup — inline teardown on refs only, so the effect can
+  // run once and never re-fire when plain functions are recreated.
+  useEffect(
+    () => () => {
+      try {
+        dcRef.current?.close();
+      } catch {}
+      try {
+        pcRef.current?.close();
+      } catch {}
+      try {
+        micTrackRef.current?.stop();
+      } catch {}
+    },
+    []
+  );
+
   const completeRehearsal = async () => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    teardownVoice();
     await supabase
       .from("rehearsal_sessions")
       .update({ status: "completed", completed_at: new Date().toISOString() })
@@ -291,58 +283,307 @@ export default function RehearsalRoomClient({
     router.push(`/rehearsal/${sessionId}/review`);
   };
 
+  // ── Realtime event handling ────────────────────────────────────────
+  const handleRealtimeEvent = (e: RealtimeEvent) => {
+      switch (e.type) {
+        // ── User speech (VAD) ──
+        case "input_audio_buffer.speech_started":
+          setInterimUserText("");
+          if (stateRef.current !== "completed") setState("user_speaking");
+          break;
+
+        case "input_audio_buffer.speech_stopped":
+          // Turn committed — transcript.completed arrives next, then the
+          // AI's response. Show "thinking" unless a transcript lands first.
+          if (stateRef.current === "user_speaking") setState("ai_thinking");
+          break;
+
+        // ── User transcript tiers ──
+        case "conversation.item.input_audio_transcription.delta":
+          setInterimUserText((t) => t + (e.delta ?? ""));
+          break;
+
+        case "conversation.item.input_audio_transcription.completed": {
+          const text = (e.transcript ?? "").trim();
+          setInterimUserText("");
+          if (!text) break;
+          userTurnsRef.current += 1;
+          void insertTurn("user", text);
+          if (userTurnsRef.current >= TOTAL_QUESTIONS) {
+            // Final answer committed — no follow-up wanted. Cancel any
+            // response the server already started, then wrap up.
+            dcRef.current?.send(JSON.stringify({ type: "response.cancel" }));
+            void completeRehearsal();
+          }
+          break;
+        }
+
+        // ── AI response lifecycle ──
+        case "response.created":
+          aiTranscriptRef.current = "";
+          setInterimAiText("");
+          if (stateRef.current !== "completed") setState("ai_thinking");
+          break;
+
+        case "response.output_audio_transcript.delta":
+          aiTranscriptRef.current += e.delta ?? "";
+          setInterimAiText(aiTranscriptRef.current);
+          if (stateRef.current !== "completed") setState("ai_speaking");
+          break;
+
+        case "response.output_audio_transcript.done":
+          if (e.transcript) aiTranscriptRef.current = e.transcript;
+          break;
+
+        case "response.done": {
+          const text = aiTranscriptRef.current.trim();
+          const cancelled = e.response?.status === "cancelled";
+          setInterimAiText("");
+          // Skip persist if the session already completed — response.cancel
+          // races with the server's auto-response on the final answer.
+          if (text && !cancelled && !completedRef.current) {
+            setCurrentPrompt(text);
+            void insertTurn("ai", text);
+            setQuestionIndex((i) => i + 1);
+          }
+          if (stateRef.current !== "completed") setState("listening");
+          break;
+        }
+
+        case "error":
+          setNotice("The voice connection hit a problem — you can keep typing.");
+          break;
+      }
+  };
+
+  // ── Connect realtime voice ─────────────────────────────────────────
+  const connectVoice = async () => {
+    // 1. Ephemeral token — session config baked server-side
+    const tokenRes = await fetch("/api/realtime/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId }),
+    });
+    if (!tokenRes.ok) throw new Error(`Token ${tokenRes.status}`);
+    const { clientSecret } = (await tokenRes.json()) as {
+      clientSecret?: string;
+    };
+    if (!clientSecret) throw new Error("No client secret");
+
+    // 2. Microphone
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micTrackRef.current = stream.getAudioTracks()[0];
+
+    // 3. Peer connection
+    const pc = new RTCPeerConnection();
+    pcRef.current = pc;
+    pc.addTrack(micTrackRef.current);
+
+    // 4. AI audio out → hidden <audio> element
+    const audioEl = document.createElement("audio");
+    audioEl.autoplay = true;
+    audioElRef.current = audioEl;
+    pc.ontrack = (ev) => {
+      audioEl.srcObject = ev.streams[0];
+    };
+
+    // Mid-session drop — surface it and keep the room usable typed
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+        teardownVoice();
+        setNotice(
+          "The voice connection dropped — this rehearsal continues as typed turns."
+        );
+        setTypedOpen(true);
+        if (stateRef.current !== "completed" && stateRef.current !== "ready") {
+          setState("listening");
+        }
+      }
+    };
+
+    // 5. Event channel
+    const dc = pc.createDataChannel("oai-events");
+    dcRef.current = dc;
+    dc.onmessage = (msg) => {
+      try {
+        handleRealtimeEvent(JSON.parse(msg.data) as RealtimeEvent);
+      } catch {}
+    };
+    dc.onopen = () => {
+      // Seed prior turns so a resumed/refreshed session keeps its memory
+      for (const t of initialTurns) {
+        dc.send(
+          JSON.stringify({
+            type: "conversation.item.create",
+            item: {
+              type: "message",
+              role: t.role === "ai" ? "assistant" : "user",
+              content: [
+                {
+                  type: t.role === "ai" ? "text" : "input_text",
+                  text: t.content,
+                },
+              ],
+            },
+          })
+        );
+      }
+      setVoiceMode(true);
+      // Only trigger a response when the AI owes one — a fresh session
+      // (open with a question) or a user turn with no reply yet. If the
+      // last turn was the AI's question, just arm VAD and let them answer.
+      const aiOwesResponse = initialTurns.at(-1)?.role !== "ai";
+      if (aiOwesResponse) {
+        dc.send(JSON.stringify({ type: "response.create" }));
+        setState("ai_thinking");
+      } else {
+        setState("listening");
+      }
+    };
+
+    // 6. SDP handshake
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    const sdpRes = await fetch(REALTIME_CALLS_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${clientSecret}`,
+        "Content-Type": "application/sdp",
+      },
+      body: offer.sdp,
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+    });
+    if (!sdpRes.ok) throw new Error(`SDP ${sdpRes.status}`);
+    await pc.setRemoteDescription({
+      type: "answer",
+      sdp: await sdpRes.text(),
+    });
+  };
+
+  // ── Typed turn inside a live voice session ─────────────────────────
+  // Typing is an accessibility path, not a mode switch — the typed text
+  // joins the same conversation and the AI still answers out loud.
+  const sendTypedTurn = async (text: string) => {
+      const dc = dcRef.current;
+      userTurnsRef.current += 1;
+      await insertTurn("user", text);
+      if (userTurnsRef.current >= TOTAL_QUESTIONS) {
+        await completeRehearsal();
+        return;
+      }
+      setState("ai_thinking");
+      if (dc?.readyState === "open") {
+        dc.send(
+          JSON.stringify({
+            type: "conversation.item.create",
+            item: {
+              type: "message",
+              role: "user",
+              content: [{ type: "input_text", text }],
+            },
+          })
+        );
+        dc.send(JSON.stringify({ type: "response.create" }));
+      }
+  };
+
+  // ── Rehearsal lifecycle ────────────────────────────────────────────
+  const startRehearsal = async () => {
+    setState("connecting");
+    setNotice(null);
+
+    await supabase
+      .from("rehearsal_sessions")
+      .update({ status: "listening", started_at: new Date().toISOString() })
+      .eq("id", sessionId);
+
+    try {
+      await connectVoice();
+      return; // voice mode drives itself from here
+    } catch {
+      // Realtime unavailable (no key, no mic, network) — honest fallback:
+      // the room stays fully usable as a typed rehearsal.
+      teardownVoice();
+      setNotice(
+        "Live voice isn't available right now — this rehearsal will run as typed turns."
+      );
+    }
+
+    // ── Text fallback path ──
+    setState("processing");
+    const prompt = await fetchAIPrompt(sessionId, initialSession.scenario_id, 0);
+    await insertTurn("ai", prompt);
+    setQuestionIndex(1);
+    setCurrentPrompt(prompt);
+    setTypedOpen(true);
+    setState("listening");
+  };
+
+  const resumeVoice = async () => {
+    setState("connecting");
+    setNotice(null);
+    try {
+      await connectVoice();
+    } catch {
+      teardownVoice();
+      setNotice(
+        "Live voice isn't available right now — this rehearsal will run as typed turns."
+      );
+      setTypedOpen(true);
+      setState("listening");
+    }
+  };
+
+  // ── Recover the completion edge case on mount ──────────────────────
+  // A refresh during the completion write leaves all answers recorded
+  // with the session still live — finish it. (Resumable/pendingAI stay
+  // on the ready screen: voice reconnect needs a click for audio.)
+  useEffect(() => {
+    if (recoveredRef.current || isCompleted) return;
+    if (answeredAll) {
+      recoveredRef.current = true;
+      void completeRehearsal();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── Text-mode submit (fallback path only) ──────────────────────────
   const submitResponse = async () => {
     const response = userResponse.trim();
     if (!response || state !== "listening") return;
 
-    setTypedOpen(false);
     setUserResponse("");
-    setState("processing");
+    setTypedOpen(false);
 
-    const userTurnNum = turnCount;
-    await insertTurn(userTurnNum, "user", response);
-
-    const updatedTurns: TurnMessage[] = [
-      ...conversationTurns,
-      { role: "user", content: response },
-    ];
-    setConversationTurns(updatedTurns);
-    setTurnCount((n) => n + 1);
-
-    // Thinking beat
-    await new Promise((r) => setTimeout(r, 900));
-
-    if (questionIndex >= TOTAL_QUESTIONS) {
-      await completeRehearsal();
+    if (voiceMode) {
+      await sendTypedTurn(response);
       return;
     }
 
-    setState("responding");
-
+    // ── Pure text fallback loop ──
+    setState("processing");
+    await insertTurn("user", response);
+    userTurnsRef.current += 1;
+    if (userTurnsRef.current >= TOTAL_QUESTIONS) {
+      await completeRehearsal();
+      return;
+    }
     const next = await fetchAIPrompt(
+      sessionId,
       initialSession.scenario_id,
-      initialSession.context ?? null,
-      initialSession.goal ?? null,
-      initialSession.difficulty ?? 3,
-      updatedTurns,
-      false
+      questionIndex
     );
-
-    await insertTurn(userTurnNum + 1, "ai", next);
-    const finalTurns: TurnMessage[] = [
-      ...updatedTurns,
-      { role: "ai", content: next },
-    ];
-    setConversationTurns(finalTurns);
-    setTurnCount((n) => n + 1);
+    await insertTurn("ai", next);
     setQuestionIndex((i) => i + 1);
     setCurrentPrompt(next);
+    setTypedOpen(true);
     setState("listening");
   };
 
   const exitRoom = async () => {
     if (exiting) return;
     setExiting(true);
+    teardownVoice();
     if (state !== "ready" && state !== "completed") {
       await supabase
         .from("rehearsal_sessions")
@@ -352,66 +593,33 @@ export default function RehearsalRoomClient({
     router.push("/dashboard");
   };
 
-  // ── Voice (Web Speech API) ─────────────────────────────────────────
-  const startSpeaking = useCallback(() => {
-    if (state !== "listening" || speakingRef.current) return;
-    speakingRef.current = true;
-    setSpeaking(true);
-    setUserResponse(""); // clear any previous text
+  // ── Voice controls ─────────────────────────────────────────────────
+  const toggleMute = () => {
+    const track = micTrackRef.current;
+    if (!track) return;
+    track.enabled = !track.enabled;
+    setMuted(!track.enabled);
+  };
 
-    const SR = getSpeechRecognition();
-    if (SR) {
-      const r = new SR();
-      r.continuous = true;
-      r.interimResults = true;
-      r.lang = "en-US";
-
-      r.onresult = (e: SpeechRecognitionEvent) => {
-        const transcript = Array.from(e.results)
-          .map((result) => result[0].transcript)
-          .join("");
-        setUserResponse(transcript);
-        setTypedOpen(true); // show panel with live transcript
-      };
-
-      r.onerror = () => {
-        // Mic permission denied or network error — just open empty panel
-        setTypedOpen(true);
-      };
-
-      r.onend = () => {
-        recognitionRef.current = null;
-      };
-
-      try {
-        r.start();
-        recognitionRef.current = r;
-      } catch {
-        setTypedOpen(true);
-      }
-    } else {
-      // Browser doesn't support Speech API — fall back to typed panel
-      setTypedOpen(true);
-    }
-  }, [state]);
-
-  const stopSpeaking = useCallback(() => {
-    if (!speakingRef.current) return;
-    speakingRef.current = false;
-    setSpeaking(false);
-
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
-      recognitionRef.current = null;
-    }
-
-    setTypedOpen(true); // ensure panel is open with whatever transcript was captured
-  }, []);
+  const finishAnswer = () => {
+    // Manual turn end — commits buffered audio and asks the AI to respond.
+    // For when semantic VAD is being generous and the user is done.
+    const dc = dcRef.current;
+    if (dc?.readyState !== "open") return;
+    dc.send(JSON.stringify({ type: "input_audio_buffer.commit" }));
+    dc.send(JSON.stringify({ type: "response.create" }));
+  };
 
   // ── Derived display state ──────────────────────────────────────────
-  const displayState: RoomState =
-    speaking && state === "listening" ? "speaking" : state;
   const inRoom = state !== "ready" && state !== "completed";
+  const aiBusy =
+    state === "connecting" || state === "ai_thinking" || state === "processing";
+  const signalLevel =
+    state === "user_speaking" || state === "ai_speaking"
+      ? "high"
+      : state === "listening"
+        ? "low"
+        : "idle";
 
   return (
     <main className="relative min-h-screen bg-ink-950 text-surface-light antialiased overflow-hidden flex flex-col">
@@ -442,8 +650,7 @@ export default function RehearsalRoomClient({
               priority
             />
           </Link>
-          <button
-            onClick={exitRoom}
+          <button onClick={exitRoom}
             disabled={exiting}
             className="flex items-center gap-2 text-xs text-surface-light/50 hover:text-surface-light/85 transition-colors"
           >
@@ -476,19 +683,17 @@ export default function RehearsalRoomClient({
         <div className="flex items-center gap-3 mb-10">
           <span
             className={`h-1.5 w-1.5 rounded-full ${
-              displayState === "ready"
+              state === "ready"
                 ? "bg-surface-light/40"
                 : "bg-rehevo-amber animate-pulse"
             }`}
           />
           <p
             className={`text-[10px] font-medium tracking-[0.22em] uppercase ${
-              displayState === "ready"
-                ? "text-surface-light/40"
-                : "text-rehevo-amber"
+              state === "ready" ? "text-surface-light/40" : "text-rehevo-amber"
             }`}
           >
-            {STATE_LABEL[displayState]}
+            {STATE_LABEL[state]}
           </p>
           <span className="h-3 w-px bg-surface-light/20" />
           <p className="text-xs font-mono text-surface-light/50 tabular-nums">
@@ -496,7 +701,7 @@ export default function RehearsalRoomClient({
           </p>
         </div>
 
-        {/* Question / prompt */}
+        {/* Prompt area — AI voice transcript, interim or final */}
         <div className="min-h-[120px] md:min-h-[140px] flex items-center">
           <AnimatePresence mode="wait">
             {state === "ready" ? (
@@ -514,92 +719,123 @@ export default function RehearsalRoomClient({
               </motion.p>
             ) : (
               <motion.p
-                key={currentPrompt}
+                key={currentPrompt || "thinking"}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                className="font-serif text-2xl md:text-[2rem] leading-[1.25] tracking-tight text-surface-light max-w-[560px]"
+                className={`font-serif text-2xl md:text-[2rem] leading-[1.25] tracking-tight max-w-[560px] ${
+                  aiBusy && !interimAiText
+                    ? "text-surface-light/50"
+                    : interimAiText
+                      ? "text-surface-light/70 italic"
+                      : "text-surface-light"
+                }`}
               >
-                {displayState === "processing"
-                  ? "Thinking…"
-                  : currentPrompt}
+                {interimAiText
+                  ? interimAiText
+                  : aiBusy
+                    ? "Thinking…"
+                    : currentPrompt}
               </motion.p>
             )}
           </AnimatePresence>
         </div>
 
+        {/* Live user transcript — secondary subtitle tier, clearly interim */}
+        <div className="min-h-[28px] mt-1 max-w-[480px]">
+          {interimUserText && (
+            <p className="text-sm italic text-surface-light/45 leading-relaxed">
+              {interimUserText}
+            </p>
+          )}
+        </div>
+
         {/* Signal */}
         <div className="mt-4">
-          <RoomSignal
-            level={
-              displayState === "speaking"
-                ? "high"
-                : displayState === "listening" || displayState === "responding"
-                  ? "low"
-                  : "idle"
-            }
-          />
+          <RoomSignal level={signalLevel} />
         </div>
         <p className="mt-2 text-[10px] font-medium tracking-[0.28em] uppercase text-surface-light/35">
-          {displayState === "speaking"
+          {state === "user_speaking"
             ? "You're speaking"
-            : displayState === "listening"
-              ? "Listening"
-              : displayState === "processing" || displayState === "responding"
-                ? "Thinking"
-                : ""}
+            : state === "ai_speaking"
+              ? "Counterpart speaking"
+              : state === "listening"
+                ? voiceMode
+                  ? "Speak when ready"
+                  : "Listening"
+                : aiBusy
+                  ? "Thinking"
+                  : ""}
         </p>
+
+        {/* Notice — voice/mic/connectivity issues, honest not silent */}
+        {notice && (
+          <p className="mt-3 text-[11px] text-rehevo-amber/80 max-w-[300px] leading-relaxed">
+            {notice}
+          </p>
+        )}
 
         {/* Primary control */}
         <div className="mt-8 flex flex-col items-center gap-3">
           {state === "ready" ? (
             <button
-              onClick={startRehearsal}
+              onClick={resumable || pendingAI ? resumeVoice : startRehearsal}
               className="flex items-center gap-2 px-7 py-3 rounded-full bg-rehevo-amber text-ink-950 text-sm font-medium hover:bg-rehevo-amber/90 transition-colors"
             >
-              Begin rehearsal
+              {resumable || pendingAI ? "Resume rehearsal" : "Begin rehearsal"}
             </button>
-          ) : (
+          ) : voiceMode ? (
             <>
-              <button
-                type="button"
-                aria-label="Hold to speak"
-                onPointerDown={startSpeaking}
-                onPointerUp={stopSpeaking}
-                onPointerLeave={stopSpeaking}
-                onPointerCancel={stopSpeaking}
-                onKeyDown={(e) => {
-                  if ((e.key === " " || e.key === "Enter") && !e.repeat) {
-                    e.preventDefault();
-                    startSpeaking();
-                  }
-                }}
-                onKeyUp={(e) => {
-                  if (e.key === " " || e.key === "Enter") {
-                    e.preventDefault();
-                    stopSpeaking();
-                  }
-                }}
-                disabled={state !== "listening"}
-                className={`w-16 h-16 md:w-[72px] md:h-[72px] rounded-full border flex items-center justify-center transition-all duration-200 touch-none select-none disabled:opacity-40 ${
-                  speaking
-                    ? "border-rehevo-amber bg-rehevo-amber/15 scale-105"
-                    : "border-rehevo-amber/50 hover:border-rehevo-amber hover:bg-rehevo-amber/[0.07]"
-                }`}
-              >
-                <Mic
-                  className={`w-6 h-6 transition-colors ${
-                    speaking ? "text-rehevo-amber" : "text-rehevo-amber/80"
+              {/* Voice-mode controls: mute / finish / type — no Send button */}
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={toggleMute}
+                  aria-label={muted ? "Unmute microphone" : "Mute microphone"}
+                  className={`w-16 h-16 md:w-[72px] md:h-[72px] rounded-full border flex items-center justify-center transition-all duration-200 ${
+                    muted
+                      ? "border-surface-light/25 bg-surface-light/[0.04]"
+                      : state === "user_speaking"
+                        ? "border-rehevo-amber bg-rehevo-amber/15 scale-105"
+                        : "border-rehevo-amber/50 hover:border-rehevo-amber hover:bg-rehevo-amber/[0.07]"
                   }`}
-                />
-              </button>
+                >
+                  {muted ? (
+                    <MicOff className="w-6 h-6 text-surface-light/45" />
+                  ) : (
+                    <Mic
+                      className={`w-6 h-6 transition-colors ${
+                        state === "user_speaking"
+                          ? "text-rehevo-amber"
+                          : "text-rehevo-amber/80"
+                      }`}
+                    />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={finishAnswer}
+                  disabled={state !== "user_speaking" && state !== "listening"}
+                  aria-label="Finish my answer"
+                  title="End your turn now"
+                  className="w-11 h-11 rounded-full border border-surface-light/20 flex items-center justify-center text-surface-light/50 hover:border-rehevo-amber/60 hover:text-rehevo-amber transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                >
+                  <Check className="w-4 h-4" />
+                </button>
+              </div>
               <div className="flex flex-col items-center">
                 <p className="text-sm text-surface-light/80">
-                  {speaking ? "Release when done" : "Your turn"}
+                  {state === "user_speaking"
+                    ? "Keep going — we'll pick up the pause"
+                    : state === "listening"
+                      ? "Your turn"
+                      : state === "ai_speaking"
+                        ? "Listening to your counterpart"
+                        : "One moment"}
                 </p>
                 <p className="text-[11px] text-surface-light/35 mt-0.5">
-                  Hold to speak
+                  {muted ? "Muted" : "Speak naturally — no button needed"}
                 </p>
               </div>
               <button
@@ -611,10 +847,25 @@ export default function RehearsalRoomClient({
                 {typedOpen ? "Hide keyboard" : "Type instead"}
               </button>
             </>
+          ) : (
+            <>
+              {/* Text-fallback controls */}
+              <button
+                type="button"
+                onClick={() => setTypedOpen((o) => !o)}
+                className="flex items-center gap-2 px-6 py-3 rounded-full border border-rehevo-amber/50 text-sm text-surface-light/85 hover:border-rehevo-amber hover:bg-rehevo-amber/[0.07] transition-colors"
+              >
+                <Keyboard className="w-4 h-4 text-rehevo-amber" />
+                Type your response
+              </button>
+              <p className="text-[11px] text-surface-light/35">
+                Voice unavailable — typed rehearsal
+              </p>
+            </>
           )}
         </div>
 
-        {/* Typed / voice-transcription panel */}
+        {/* Typed panel — accessibility path in voice mode, primary in fallback */}
         <AnimatePresence>
           {typedOpen && inRoom && (
             <motion.div
@@ -635,11 +886,7 @@ export default function RehearsalRoomClient({
                       submitResponse();
                     }
                   }}
-                  placeholder={
-                    speaking
-                      ? "Transcribing…"
-                      : "Type what you said… (⌘↵ to send)"
-                  }
+                  placeholder="Type your response… (⌘↵ to send)"
                   rows={3}
                   aria-label="Your response"
                   className="flex-1 bg-transparent text-sm text-surface-light placeholder:text-surface-light/30 outline-none resize-none px-1"
@@ -647,7 +894,7 @@ export default function RehearsalRoomClient({
                 <button
                   type="button"
                   onClick={submitResponse}
-                  disabled={!userResponse.trim()}
+                  disabled={!userResponse.trim() || state !== "listening"}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-rehevo-amber text-ink-950 text-xs font-medium hover:bg-rehevo-amber/90 transition-colors disabled:opacity-40 disabled:pointer-events-none flex-shrink-0"
                 >
                   Send

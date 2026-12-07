@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import DrillClient from "@/components/rehevo/drill-client";
 import { getNextAIResponse } from "@/lib/ai/mock-engine";
-import { evaluateTurn } from "@/lib/ai/openai-engine";
+import { evaluateTurn, getDrillPrompt } from "@/lib/ai/openai-engine";
 import { getScenario } from "@/lib/constants/scenarios";
 
 export const metadata: Metadata = {
@@ -77,15 +77,25 @@ export default async function DrillPage({
 
   const { t: target, prompt, evaluation: original } = targetEntry;
 
-  // Retry prompt: AI follow-up contextual to the original moment.
-  // Uses mock engine for the follow-up question — will upgrade to real AI in M5.5.
+  // Retry prompt: real AI re-asks the same moment, narrowed toward the
+  // dimension that slipped. Mock engine is the fallback if OpenAI fails.
   const questionIndex = allTurns.filter(
     (t) => t.role === "ai" && t.turn_number < target.turn_number
   ).length;
-  const retryPrompt = getNextAIResponse(
-    session.scenario_id,
-    Math.min(questionIndex + 1, 4)
-  );
+  const retryPrompt =
+    (await getDrillPrompt(
+      session.scenario_id,
+      prompt,
+      target.content,
+      original.dimension
+    )) ??
+    getNextAIResponse(session.scenario_id, Math.min(questionIndex + 1, 4));
+
+  // The original evaluation's score for the weakest dimension — used for
+  // an honest before/after comparison in the drill result.
+  const originalDimensionValue =
+    original.dimensions.find((d) => d.label === original.dimension)?.value ??
+    original.score;
 
   const startedAt = session.started_at
     ? new Date(session.started_at).getTime()
@@ -112,6 +122,7 @@ export default async function DrillPage({
       retryPrompt={retryPrompt}
       originalResponse={target.content}
       originalScore={original.score}
+      originalDimensionValue={originalDimensionValue}
       originalObservation={original.observation}
       dimension={original.dimension}
       timestamp={timestamp}

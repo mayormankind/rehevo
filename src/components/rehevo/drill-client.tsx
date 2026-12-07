@@ -20,6 +20,14 @@ interface OtherMoment {
   score: number;
 }
 
+interface DrillResult {
+  score: number;
+  observation: string;
+  dimension: string;
+  /** Empty when the real evaluator was unavailable and mock was used */
+  dimensions: { label: string; value: number }[];
+}
+
 interface DrillClientProps {
   sessionId: string;
   scenarioId: string;
@@ -27,6 +35,8 @@ interface DrillClientProps {
   retryPrompt: string;
   originalResponse: string;
   originalScore: number;
+  /** Original evaluation's score for `dimension` — honest before value */
+  originalDimensionValue: number;
   originalObservation: string;
   dimension: string;
   timestamp: string;
@@ -73,6 +83,7 @@ export default function DrillClient({
   retryPrompt,
   originalResponse,
   originalScore,
+  originalDimensionValue,
   originalObservation,
   dimension,
   timestamp,
@@ -81,19 +92,38 @@ export default function DrillClient({
   const router = useRouter();
   const [attempt, setAttempt] = useState("");
   const [done, setDone] = useState(false);
-  const [result, setResult] = useState<{
-    score: number;
-    observation: string;
-    dimension: string;
-  } | null>(null);
+  const [evaluating, setEvaluating] = useState(false);
+  const [result, setResult] = useState<DrillResult | null>(null);
 
-  const submit = () => {
+  const submit = async () => {
     const response = attempt.trim();
-    if (!response || done) return;
-    setResult(evaluateMoment(response));
+    if (!response || done || evaluating) return;
+    setEvaluating(true);
+
+    try {
+      const res = await fetch("/api/ai/evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        // Evaluate against the question they actually answered
+        body: JSON.stringify({ sessionId, prompt: retryPrompt, response }),
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!res.ok) throw new Error(`Evaluate API ${res.status}`);
+      const data = (await res.json()) as DrillResult;
+      if (typeof data.score !== "number" || !data.observation)
+        throw new Error("Incomplete evaluation");
+      setResult({ ...data, dimensions: data.dimensions ?? [] });
+    } catch {
+      // Evaluator unavailable — mock keeps the drill honest about
+      // overall movement, but contributes no fabricated dimensions.
+      const mock = evaluateMoment(response);
+      setResult({ ...mock, dimensions: [] });
+    }
+
+    setEvaluating(false);
     setDone(true);
 
-    // TODO(M5+): persist drill attempts via a dedicated `drill_attempts`
+    // TODO(M6): persist drill attempts via a dedicated `drill_attempts`
     // table (session_id, moment_turn_number, attempt_index, response,
     // score, created_at) — NEVER write attempts into `rehearsal_turns`,
     // which must remain the immutable transcript of the original rep.
@@ -101,13 +131,26 @@ export default function DrillClient({
     // persistence later should only touch this function.
   };
 
-  const secondaryDim = dimension === "Clarity" ? "Delivery" : "Clarity";
-  const delta = result ? result.score - originalScore : 0;
-  const secondaryBefore = Math.max(0, originalScore - 4);
-  const secondaryAfter = Math.min(
-    100,
-    secondaryBefore + Math.max(2, Math.round(delta * 0.5))
-  );
+  // Comparison rows — only real numbers. The targeted dimension row is
+  // shown only when the second attempt was scored by the real evaluator
+  // (mock results have no per-dimension data to compare honestly).
+  const targetDimAfter = result?.dimensions.find(
+    (d) => d.label === dimension
+  )?.value;
+  const comparisonRows = result
+    ? [
+        ...(targetDimAfter != null
+          ? [
+              {
+                label: dimension,
+                before: originalDimensionValue,
+                after: targetDimAfter,
+              },
+            ]
+          : []),
+        { label: "Overall", before: originalScore, after: result.score },
+      ]
+    : [];
 
   const nextMoment = otherMoments[0];
 
@@ -232,24 +275,25 @@ export default function DrillClient({
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                         e.preventDefault();
-                        submit();
+                        void submit();
                       }
                     }}
                     placeholder="Speak your answer..."
                     rows={3}
+                    disabled={evaluating}
                     aria-label="Your second attempt"
-                    className="flex-1 bg-transparent text-sm text-surface-light placeholder:text-surface-light/30 outline-none resize-none"
+                    className="flex-1 bg-transparent text-sm text-surface-light placeholder:text-surface-light/30 outline-none resize-none disabled:opacity-50"
                   />
                 </div>
                 <div className="flex items-center justify-between">
                   <MiniSignal />
                   <button
                     type="button"
-                    onClick={submit}
-                    disabled={!attempt.trim()}
+                    onClick={() => void submit()}
+                    disabled={!attempt.trim() || evaluating}
                     className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-rehevo-amber text-ink-950 text-xs font-medium hover:bg-rehevo-amber/90 transition-colors disabled:opacity-40 disabled:pointer-events-none"
                   >
-                    Start response
+                    {evaluating ? "Evaluating…" : "Start response"}
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -306,11 +350,11 @@ export default function DrillClient({
               </Link>
               <button
                 type="button"
-                onClick={submit}
-                disabled={!attempt.trim()}
+                onClick={() => void submit()}
+                disabled={!attempt.trim() || evaluating}
                 className="flex items-center gap-2 px-6 py-3 rounded-full bg-rehevo-amber text-ink-950 text-sm font-medium hover:bg-rehevo-amber/90 transition-colors disabled:opacity-40 disabled:pointer-events-none"
               >
-                Try again
+                {evaluating ? "Evaluating…" : "Try again"}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -355,18 +399,7 @@ export default function DrillClient({
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="flex flex-col gap-3">
-                  {[
-                    {
-                      label: dimension,
-                      before: originalScore,
-                      after: result.score,
-                    },
-                    {
-                      label: secondaryDim,
-                      before: secondaryBefore,
-                      after: secondaryAfter,
-                    },
-                  ].map(({ label, before, after }) => (
+                  {comparisonRows.map(({ label, before, after }) => (
                     <div
                       key={label}
                       className="flex items-center justify-between border-b border-surface-light/[0.07] pb-3"
