@@ -114,6 +114,83 @@ export async function getAIPrompt(
   }
 }
 
+/**
+ * Generate a drill retry question — a follow-up that re-asks the same moment
+ * but narrows toward the dimension that slipped. Returns null on failure so
+ * the caller can fall back to the mock engine.
+ */
+export async function getDrillPrompt(
+  scenarioId: string,
+  originalPrompt: string,
+  originalResponse: string,
+  weakness: string
+): Promise<string | null> {
+  const scenario = getScenario(scenarioId);
+  const counterpart = COUNTERPART[scenarioId] ?? "counterpart";
+
+  const systemLines = [
+    `You are a ${counterpart} in a high-stakes rehearsal.`,
+    scenario?.title ? `Scenario: ${scenario.title}.` : "",
+    `Earlier you asked: "${originalPrompt}"`,
+    `They answered: "${originalResponse}"`,
+    `Their ${weakness.toLowerCase()} slipped in that answer. Re-ask the same moment — narrow or sharpen the question so they get a clean second attempt at it.`,
+    "",
+    "Rules: one question only, no preamble, no labels, sound like a real person.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  try {
+    const client = getClient();
+    const result = await client.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: [{ role: "system", content: systemLines }],
+      max_tokens: 120,
+      temperature: 0.85,
+    });
+    return result.choices[0]?.message?.content?.trim() ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Realtime voice session — instructions for the speech-to-speech counterpart
+// ---------------------------------------------------------------------------
+
+/**
+ * Build system instructions for a gpt-realtime voice session.
+ * Server-only — baked into the ephemeral session token so the browser
+ * never assembles the persona itself.
+ */
+export function buildRealtimeInstructions(opts: {
+  scenarioId: string;
+  context: string | null;
+  goal: string | null;
+  difficulty: number;
+}): string {
+  const scenario = getScenario(opts.scenarioId);
+  const tone = DIFFICULTY_TONE[opts.difficulty] ?? DIFFICULTY_TONE[3];
+  const counterpart = COUNTERPART[opts.scenarioId] ?? "counterpart";
+
+  return [
+    `You are a ${counterpart} in a live spoken rehearsal. This is a voice conversation — you speak, they answer out loud.`,
+    scenario?.title ? `Scenario: ${scenario.title}.` : "",
+    opts.context ? `Context the user gave you: "${opts.context}".` : "",
+    opts.goal ? `What they want to accomplish: "${opts.goal}".` : "",
+    `Difficulty ${opts.difficulty}/5: ${tone}`,
+    "",
+    "Spoken-language rules:",
+    "- Open the session by asking one strong, direct question.",
+    "- After each answer, ask exactly one follow-up that builds on what they actually said.",
+    "- Keep every turn under ~40 words. No lists, no markdown, no labels — this is heard, not read.",
+    "- Sound like a real person: natural phrasing, contractions, brief acknowledgements are fine.",
+    "- Stay in character. Never mention that you are an AI or a rehearsal tool.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 // ---------------------------------------------------------------------------
 // Turn evaluation
 // ---------------------------------------------------------------------------
