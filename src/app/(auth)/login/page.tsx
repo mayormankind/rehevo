@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Image from "next/image";
 import { motion } from "motion/react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Mail, Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { RehevoButton } from "@/components/rehevo/rehevo-button";
+import { GoogleAuthButton, AuthDivider } from "@/components/rehevo/google-auth-button";
 
 function RehevoLogo() {
   return (
@@ -30,6 +31,10 @@ export default function LoginPage() {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
+      if (error.message.toLowerCase().includes("not confirmed")) {
+        router.push(`/verify?email=${encodeURIComponent(email)}`);
+        return;
+      }
       setError(error.message);
       setLoading(false);
     } else {
@@ -93,28 +98,41 @@ export default function LoginPage() {
                 <label className="text-[11px] font-medium tracking-wide text-foreground/55 uppercase">
                   Email address
                 </label>
-                <input
-                  type="email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="
-                    w-full h-[46px] px-4
-                    bg-ink-800/50 border border-foreground/12
-                    text-sm text-foreground placeholder:text-foreground/25
-                    outline-none
-                    focus:border-rehevo-amber/40 focus:ring-1 focus:ring-rehevo-amber/15
-                    transition-all duration-200
-                  "
-                  style={{ borderRadius: "3px" }}
-                />
+                <div className="relative">
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[15px] w-[15px] text-foreground/35 pointer-events-none" />
+                  <input
+                    type="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    className="
+                      w-full h-[46px] pl-10 pr-4
+                      bg-ink-800/50 border border-foreground/12
+                      text-sm text-foreground placeholder:text-foreground/25
+                      outline-none
+                      focus:border-rehevo-amber/40 focus:ring-1 focus:ring-rehevo-amber/15
+                      transition-all duration-200
+                    "
+                    style={{ borderRadius: "3px" }}
+                  />
+                </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-medium tracking-wide text-foreground/55 uppercase">
-                  Password
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-medium tracking-wide text-foreground/55 uppercase">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => router.push("/forgot-password")}
+                    className="text-[11px] text-foreground/40 hover:text-rehevo-amber transition-colors cursor-pointer"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
                 <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[15px] w-[15px] text-foreground/35 pointer-events-none" />
                   <input
                     type={showPw ? "text" : "password"}
                     placeholder="Enter your password"
@@ -122,7 +140,7 @@ export default function LoginPage() {
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     className="
-                      w-full h-[46px] px-4 pr-10
+                      w-full h-[46px] pl-10 pr-10
                       bg-ink-800/50 border border-foreground/12
                       text-sm text-foreground placeholder:text-foreground/25
                       outline-none
@@ -146,6 +164,11 @@ export default function LoginPage() {
                 {loading ? "Signing in..." : "Sign in"}
               </RehevoButton>
             </form>
+
+            <div className="max-w-sm">
+              <AuthDivider />
+              <GoogleAuthButton />
+            </div>
 
             <p className="text-[11px] text-foreground/35">
               Don&apos;t have an account?{" "}

@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Image from "next/image";
 import { motion } from "motion/react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Mail, Lock, User } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { RehevoButton } from "@/components/rehevo/rehevo-button";
+import { GoogleAuthButton, AuthDivider } from "@/components/rehevo/google-auth-button";
 
 function RehevoLogo() {
   return (
@@ -27,22 +28,18 @@ export default function SignupPage() {
     setLoading(true);
     setError(null);
 
-    const supabase = (await import("@/lib/supabase/client")).createClient();
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          full_name: name,
-        },
-      },
+    const res = await fetch("/api/auth/signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, email, password }),
     });
+    const json = await res.json().catch(() => ({}));
 
-    if (error) {
-      setError(error.message);
+    if (!res.ok) {
+      setError(json.error ?? "Something went wrong. Try again.");
       setLoading(false);
     } else {
-      window.location.href = "/onboarding";
+      router.push(`/verify?email=${encodeURIComponent(email)}`);
     }
   };
 
@@ -102,14 +99,16 @@ export default function SignupPage() {
                 <label className="text-[11px] font-medium tracking-wide text-foreground/55 uppercase">
                   Full name
                 </label>
-                <input
-                  type="text"
-                  placeholder="John Doe"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  className="
-                    w-full h-[46px] px-4
+                <div className="relative">
+                  <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[15px] w-[15px] text-foreground/35 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="John Doe"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    required
+                    className="
+                    w-full h-[46px] pl-10 pr-4
                     bg-ink-800/50 border border-foreground/12
                     text-sm text-foreground placeholder:text-foreground/25
                     outline-none
@@ -118,19 +117,22 @@ export default function SignupPage() {
                   "
                   style={{ borderRadius: "3px" }}
                 />
+                </div>
               </div>
               <div className="flex flex-col gap-1.5">
                 <label className="text-[11px] font-medium tracking-wide text-foreground/55 uppercase">
                   Email address
                 </label>
-                <input
-                  type="email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="
-                    w-full h-[46px] px-4
+                <div className="relative">
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[15px] w-[15px] text-foreground/35 pointer-events-none" />
+                  <input
+                    type="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    className="
+                    w-full h-[46px] pl-10 pr-4
                     bg-ink-800/50 border border-foreground/12
                     text-sm text-foreground placeholder:text-foreground/25
                     outline-none
@@ -139,12 +141,14 @@ export default function SignupPage() {
                   "
                   style={{ borderRadius: "3px" }}
                 />
+                </div>
               </div>
               <div className="flex flex-col gap-1.5">
                 <label className="text-[11px] font-medium tracking-wide text-foreground/55 uppercase">
                   Password
                 </label>
                 <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[15px] w-[15px] text-foreground/35 pointer-events-none" />
                   <input
                     type={showPw ? "text" : "password"}
                     placeholder="Create a password"
@@ -153,7 +157,7 @@ export default function SignupPage() {
                     required
                     minLength={6}
                     className="
-                      w-full h-[46px] px-4 pr-10
+                      w-full h-[46px] pl-10 pr-10
                       bg-ink-800/50 border border-foreground/12
                       text-sm text-foreground placeholder:text-foreground/25
                       outline-none
@@ -177,6 +181,11 @@ export default function SignupPage() {
                 {loading ? "Creating account..." : "Sign up"}
               </RehevoButton>
             </form>
+
+            <div className="max-w-sm">
+              <AuthDivider />
+              <GoogleAuthButton label="Sign up with Google" />
+            </div>
 
             <p className="text-[11px] text-foreground/35">
               Already have an account?{" "}

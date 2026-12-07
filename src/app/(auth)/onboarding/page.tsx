@@ -5,25 +5,31 @@ import OnboardingForm from "./onboarding-form";
 
 export default async function OnboardingPage() {
   const supabase = await createClient();
-  const {
-    data,
-  } = await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
 
-  if (data?.claims) {
+  if (!data?.claims) {
+    redirect("/login");
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("primary_category")
+    .eq("id", data.claims.sub)
+    .single();
+
+  if (profile?.primary_category) {
     redirect("/dashboard");
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-ink-950 text-foreground">
-      <div className="w-full max-w-sm px-6">
-        <h1 className="font-serif text-3xl mb-2">What are you preparing for?</h1>
-        <p className="text-sm text-foreground/55 mb-8">
-          Choose the type of communication you want to practice.
-        </p>
-        <Suspense fallback={<div className="text-sm text-foreground/45">Loading...</div>}>
-          <OnboardingForm />
-        </Suspense>
-      </div>
-    </div>
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-ink-950 text-sm text-foreground/45">
+          Loading...
+        </div>
+      }
+    >
+      <OnboardingForm />
+    </Suspense>
   );
 }
