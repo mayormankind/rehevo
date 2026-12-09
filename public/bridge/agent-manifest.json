@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "rehevo"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}

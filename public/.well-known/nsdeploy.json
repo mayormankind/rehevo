@@ -1,0 +1,18 @@
+{
+  "exports": [
+    {
+      "aliases": [
+        "rehevo",
+        "rehevo_coach"
+      ],
+      "front_man": "rehevo_coach",
+      "network": "rehevo",
+      "url": "rehevo"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  },
+  "protocol": "nsdeploy-link/v1"
+}

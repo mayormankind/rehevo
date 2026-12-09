@@ -7,9 +7,10 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
 import { Mic, MicOff, Keyboard, LogOut, Lock, Send, Check } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { getScenario } from "@/lib/constants/scenarios";
+import { getScenario, SCENARIOS } from "@/lib/constants/scenarios";
 import { getNextAIResponse } from "@/lib/ai/mock-engine"; // text-mode fallback only
 import type { RehearsalSession, RehearsalTurn } from "@/types/rehearsal";
+import AssistantSection from "@/components/rehevo/assistant-section";
 
 const TOTAL_QUESTIONS = 5;
 const REALTIME_CALLS_URL = "https://api.openai.com/v1/realtime/calls";
@@ -107,6 +108,132 @@ interface RealtimeEvent {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Agent assistant bridge — window.__rehevoPage                      */
+/* ------------------------------------------------------------------ */
+// The Cognizant agent network's site actions (public/site-actions.js) call
+// these methods through window.__rehevoPage, so the assistant and the page's
+// own buttons follow one set of rules. The bridge is published by an effect
+// below that re-runs after every render, so the closures always see fresh
+// state. Nothing here runs on the live site's main branch — this file is on
+// the improvement/agentify-rehevo branch only.
+//
+// Evaluation shape mirrors the server's TurnEvaluation (src/lib/ai/openai-engine.ts,
+// server-only — never imported here): score 0-100, five dimensions, one
+// observation, weakest dimension.
+interface BridgeEvaluation {
+  score: number;
+  dimensions: { label: string; value: number }[];
+  observation: string;
+  dimension: string;
+  questionNumber: number;
+  question: string;
+  answer: string;
+}
+
+interface BridgeSummary {
+  ok: boolean;
+  scenarioTitle: string;
+  answersGiven: number;
+  totalQuestions: number;
+  averageScore: number;
+  dimensions: { label: string; value: number }[];
+  summaryText: string;
+  weakestMoment: {
+    questionNumber: number;
+    score: number;
+    observation: string;
+    dimension: string;
+  } | null;
+  evaluations: BridgeEvaluation[];
+  reviewUrl: string;
+}
+
+interface BridgeState {
+  scenarios: {
+    id: string;
+    label: string;
+    title: string;
+    description: string;
+    duration: string;
+    focus: string;
+  }[];
+  session: {
+    id: string;
+    scenarioId: string;
+    scenarioTitle: string;
+    context: string | null;
+    goal: string | null;
+    difficulty: number;
+    status: string;
+    startedAt: string | null;
+    completedAt: string | null;
+  } | null;
+  questionIndex: number;
+  totalQuestions: number;
+  currentQuestion: string | null;
+  answersGiven: number;
+  turns: { turnNumber: number; role: "user" | "ai"; content: string }[];
+  evaluations: BridgeEvaluation[];
+  summary: BridgeSummary | null;
+  version: number;
+  notice: string | null;
+}
+
+interface RehevoPageBridge {
+  catalogIds: () => string[];
+  getState: () => Promise<BridgeState>;
+  startSession: (args: {
+    scenarioId: string;
+    context?: string;
+    goal?: string;
+    difficulty?: number;
+  }) => Promise<
+    | (BridgeState & { navigatedToSession?: string; message?: string })
+    | { ok: false; reason: string; field?: string }
+  >;
+  getNextQuestion: () => Promise<
+    | { question: string; questionNumber: number; totalQuestions: number; scenarioId: string }
+    | { ok: false; reason: string }
+  >;
+  submitAnswer: (args: { answer: string }) => Promise<
+    | (BridgeState & { completed?: boolean; message?: string })
+    | { ok: false; reason: string; field?: string }
+  >;
+  evaluateAnswer: (args: { question: string; answer: string }) => Promise<
+    BridgeEvaluation | { ok: false; reason: string; field?: string }
+  >;
+  checkEndSession: (args: { expectedVersion?: number }) => Promise<
+    | {
+        ok: true;
+        scenarioTitle: string;
+        answersGiven: number;
+        totalQuestions: number;
+        status: string;
+      }
+    | { ok: false; reason: string; field?: string }
+  >;
+  endSession: (args: { expectedVersion?: number }) => Promise<
+    BridgeSummary | { ok: false; reason: string; field?: string }
+  >;
+}
+
+declare global {
+  interface Window {
+    __rehevoPage?: RehevoPageBridge;
+  }
+}
+
+const MAX_ANSWER_TEXT = 2000;
+const MAX_SETUP_TEXT = 500;
+
+function sessionSummaryText(avgScore: number) {
+  if (avgScore >= 80) return "You stayed composed even when pressed.";
+  if (avgScore >= 65) return "You found your footing as the questions got harder.";
+  if (avgScore >= 50) return "You had moments of clarity, but the pressure showed.";
+  return "This rep was about survival. The next one builds.";
+}
+
+/* ------------------------------------------------------------------ */
 /*  Text-mode fallback — /api/ai/turn, used when realtime is down      */
 /* ------------------------------------------------------------------ */
 
@@ -198,9 +325,26 @@ export default function RehearsalRoomClient({
   const completedRef = useRef(false);
   const recoveredRef = useRef(false);
 
+  // ── Refs for the assistant bridge — same fresh-read rule ────────────
+  const promptRef = useRef(currentPrompt);
+  const questionIndexRef = useRef(questionIndex);
+  // Monotonic version for the bridge's end_session check: starts at the
+  // recorded turn count, +1 on every turn insert and on completion.
+  const versionRef = useRef(initialTurns.length);
+  const evaluationsRef = useRef<BridgeEvaluation[]>([]);
+  const summaryRef = useRef<BridgeSummary | null>(null);
+
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  useEffect(() => {
+    promptRef.current = currentPrompt;
+  }, [currentPrompt]);
+
+  useEffect(() => {
+    questionIndexRef.current = questionIndex;
+  }, [questionIndex]);
 
   // ── Redirect completed sessions ────────────────────────────────────
   useEffect(() => {
@@ -226,6 +370,9 @@ export default function RehearsalRoomClient({
   const insertTurn = async (role: "user" | "ai", content: string) => {
     const num = turnCountRef.current;
     turnCountRef.current += 1;
+    // Every recorded turn moves the bridge version, so the assistant's
+    // end_session check refuses a stale read after the visitor answers.
+    versionRef.current += 1;
     await supabase.from("rehearsal_turns").insert({
       session_id: sessionId,
       turn_number: num,
@@ -271,7 +418,7 @@ export default function RehearsalRoomClient({
     []
   );
 
-  const completeRehearsal = async () => {
+  const completeRehearsal = async (opts?: { stayOnPage?: boolean }) => {
     if (completedRef.current) return;
     completedRef.current = true;
     teardownVoice();
@@ -279,8 +426,14 @@ export default function RehearsalRoomClient({
       .from("rehearsal_sessions")
       .update({ status: "completed", completed_at: new Date().toISOString() })
       .eq("id", sessionId);
+    versionRef.current += 1;
     setState("completed");
-    router.push(`/rehearsal/${sessionId}/review`);
+    // The assistant's stayOnPage path keeps the visitor on the room page so
+    // end_session can hand the summary back in the chat. Otherwise the room
+    // moves to the review page, as before.
+    if (!opts?.stayOnPage) {
+      router.push(`/rehearsal/${sessionId}/review`);
+    }
   };
 
   // ── Realtime event handling ────────────────────────────────────────
@@ -488,6 +641,19 @@ export default function RehearsalRoomClient({
   };
 
   // ── Rehearsal lifecycle ────────────────────────────────────────────
+  // Text rehearsal path — shared by the Begin button's voice fallback and
+  // the assistant bridge. The assistant is text-only, so it never attempts
+  // voice (which would prompt for the microphone).
+  const beginTextRehearsal = async () => {
+    setState("processing");
+    const prompt = await fetchAIPrompt(sessionId, initialSession.scenario_id, 0);
+    await insertTurn("ai", prompt);
+    setQuestionIndex(1);
+    setCurrentPrompt(prompt);
+    setTypedOpen(true);
+    setState("listening");
+  };
+
   const startRehearsal = async () => {
     setState("connecting");
     setNotice(null);
@@ -510,13 +676,7 @@ export default function RehearsalRoomClient({
     }
 
     // ── Text fallback path ──
-    setState("processing");
-    const prompt = await fetchAIPrompt(sessionId, initialSession.scenario_id, 0);
-    await insertTurn("ai", prompt);
-    setQuestionIndex(1);
-    setCurrentPrompt(prompt);
-    setTypedOpen(true);
-    setState("listening");
+    await beginTextRehearsal();
   };
 
   const resumeVoice = async () => {
@@ -548,6 +708,31 @@ export default function RehearsalRoomClient({
   }, []);
 
   // ── Text-mode submit (fallback path only) ──────────────────────────
+  // One typed answer through the text loop, shared by the room's own Send
+  // button and the assistant bridge. With stayOnPage the fifth answer
+  // completes the session in the DB but stays on the room page, so the
+  // assistant can still run end_session and return the summary.
+  const submitTextAnswer = async (answer: string, opts?: { stayOnPage?: boolean }) => {
+    setState("processing");
+    await insertTurn("user", answer);
+    userTurnsRef.current += 1;
+    if (userTurnsRef.current >= TOTAL_QUESTIONS) {
+      await completeRehearsal({ stayOnPage: opts?.stayOnPage });
+      return { completed: true };
+    }
+    const next = await fetchAIPrompt(
+      sessionId,
+      initialSession.scenario_id,
+      questionIndexRef.current
+    );
+    await insertTurn("ai", next);
+    setQuestionIndex((i) => i + 1);
+    setCurrentPrompt(next);
+    setTypedOpen(true);
+    setState("listening");
+    return { completed: false };
+  };
+
   const submitResponse = async () => {
     const response = userResponse.trim();
     if (!response || state !== "listening") return;
@@ -561,24 +746,478 @@ export default function RehearsalRoomClient({
     }
 
     // ── Pure text fallback loop ──
-    setState("processing");
-    await insertTurn("user", response);
-    userTurnsRef.current += 1;
-    if (userTurnsRef.current >= TOTAL_QUESTIONS) {
-      await completeRehearsal();
-      return;
-    }
-    const next = await fetchAIPrompt(
-      sessionId,
-      initialSession.scenario_id,
-      questionIndex
-    );
-    await insertTurn("ai", next);
-    setQuestionIndex((i) => i + 1);
-    setCurrentPrompt(next);
-    setTypedOpen(true);
-    setState("listening");
+    await submitTextAnswer(response);
   };
+
+  // ── Assistant bridge (window.__rehevoPage) ────────────────────────
+  // Same shapes as the demo shell's RehevoPage, backed by the real session
+  // rows, turns, and API routes. The room's own buttons and the assistant
+  // share these paths, so the page and the chat never disagree.
+  const readSessionRow = async () => {
+    const { data } = await supabase
+      .from("rehearsal_sessions")
+      .select("*")
+      .eq("id", sessionId)
+      .single();
+    return (data ?? null) as RehearsalSession | null;
+  };
+
+  const readTurns = async () => {
+    const { data } = await supabase
+      .from("rehearsal_turns")
+      .select("*")
+      .eq("session_id", sessionId)
+      .order("turn_number", { ascending: true });
+    return ((data ?? []) as RehearsalTurn[]).filter(
+      (t) => t.role === "user" || t.role === "ai"
+    );
+  };
+
+  const bridgeGetState = async (): Promise<BridgeState> => {
+    const [session, turns] = await Promise.all([readSessionRow(), readTurns()]);
+    const aiTurns = turns.filter((t) => t.role === "ai");
+    const userTurns = turns.filter((t) => t.role === "user");
+    const sc = session ? getScenario(session.scenario_id) : undefined;
+    return {
+      scenarios: SCENARIOS.map((s) => ({
+        id: s.id,
+        label: s.label,
+        title: s.title,
+        description: s.description,
+        duration: s.duration,
+        focus: s.focus,
+      })),
+      session: session
+        ? {
+            id: session.id,
+            scenarioId: session.scenario_id,
+            scenarioTitle: sc?.title ?? session.scenario_id,
+            context: session.context ?? null,
+            goal: session.goal ?? null,
+            difficulty: session.difficulty,
+            status: session.status,
+            startedAt: session.started_at ?? null,
+            completedAt: session.completed_at ?? null,
+          }
+        : null,
+      questionIndex: aiTurns.length,
+      totalQuestions: TOTAL_QUESTIONS,
+      currentQuestion:
+        aiTurns.length > 0 ? aiTurns[aiTurns.length - 1].content : null,
+      answersGiven: userTurns.length,
+      turns: turns.map((t) => ({
+        turnNumber: t.turn_number,
+        role: t.role,
+        content: t.content,
+      })),
+      evaluations: evaluationsRef.current.map((e) => ({ ...e })),
+      summary: summaryRef.current ? { ...summaryRef.current } : null,
+      version: versionRef.current,
+      notice,
+    };
+  };
+
+  const bridgeStartSession: RehevoPageBridge["startSession"] = async (args) => {
+    const scenarioId = typeof args?.scenarioId === "string" ? args.scenarioId : "";
+    const context = typeof args?.context === "string" ? args.context : "";
+    const goal = typeof args?.goal === "string" ? args.goal : "";
+    const difficulty = args?.difficulty === undefined ? 3 : args.difficulty;
+    const scenario = getScenario(scenarioId);
+    if (!scenario) {
+      return {
+        ok: false,
+        reason: `Rehevo does not offer a scenario called "${scenarioId}". It offers: ${SCENARIOS.map((s) => s.id).join(", ")}.`,
+        field: "scenarioId",
+      };
+    }
+    if (!Number.isInteger(difficulty) || difficulty < 1 || difficulty > 5) {
+      return {
+        ok: false,
+        reason: "Difficulty must be a whole number from 1 to 5.",
+        field: "difficulty",
+      };
+    }
+    if (context.length > MAX_SETUP_TEXT) {
+      return {
+        ok: false,
+        reason: `Context must be ${MAX_SETUP_TEXT} characters or fewer.`,
+        field: "context",
+      };
+    }
+    if (goal.length > MAX_SETUP_TEXT) {
+      return {
+        ok: false,
+        reason: `Goal must be ${MAX_SETUP_TEXT} characters or fewer.`,
+        field: "goal",
+      };
+    }
+
+    const session = await readSessionRow();
+    // Same scenario, session not started yet: begin it here, in the text
+    // path, using the context and difficulty the visitor just gave.
+    if (session && session.status === "ready" && session.scenario_id === scenarioId) {
+      await supabase
+        .from("rehearsal_sessions")
+        .update({
+          context: context || null,
+          goal: goal || null,
+          difficulty,
+          status: "listening",
+          started_at: new Date().toISOString(),
+        })
+        .eq("id", sessionId);
+      await beginTextRehearsal();
+      return bridgeGetState();
+    }
+    // Different scenario, or the current session already ran: create a new
+    // session and move the visitor to its room.
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      return {
+        ok: false,
+        reason: "You are not signed in. Sign in first, then start a rehearsal.",
+      };
+    }
+    const { data: created, error } = await supabase
+      .from("rehearsal_sessions")
+      .insert({
+        user_id: user.id,
+        scenario_id: scenarioId,
+        context: context || null,
+        goal: goal || null,
+        difficulty,
+        status: "ready",
+      })
+      .select("id")
+      .single();
+    if (error || !created) {
+      return {
+        ok: false,
+        reason: "The new session could not be created. Try again from the scenario page.",
+      };
+    }
+    router.push(`/rehearsal/${created.id}`);
+    return {
+      ...(await bridgeGetState()),
+      navigatedToSession: created.id,
+      message: "Starting a new rehearsal in a fresh room.",
+    };
+  };
+
+  const bridgeGetNextQuestion: RehevoPageBridge["getNextQuestion"] = async () => {
+    const [session, turns] = await Promise.all([readSessionRow(), readTurns()]);
+    if (!session) {
+      return {
+        ok: false,
+        reason: "No rehearsal has started yet. Start a session first, choosing one of the five scenarios.",
+      };
+    }
+    if (session.status === "completed") {
+      return {
+        ok: false,
+        reason: "This rehearsal is finished. Start a new session to rehearse again.",
+      };
+    }
+    const aiTurns = turns.filter((t) => t.role === "ai");
+    if (aiTurns.length === 0) {
+      return {
+        ok: false,
+        reason: "No question has been asked yet. Start the rehearsal first.",
+      };
+    }
+    const current = aiTurns[aiTurns.length - 1];
+    return {
+      question: current.content,
+      questionNumber: aiTurns.length,
+      totalQuestions: TOTAL_QUESTIONS,
+      scenarioId: session.scenario_id,
+    };
+  };
+
+  const bridgeSubmitAnswer: RehevoPageBridge["submitAnswer"] = async (args) => {
+    const answer = typeof args?.answer === "string" ? args.answer : "";
+    const session = await readSessionRow();
+    if (!session) {
+      return {
+        ok: false,
+        reason: "No rehearsal has started yet. Start a session first.",
+        field: "answer",
+      };
+    }
+    if (session.status === "completed") {
+      return {
+        ok: false,
+        reason: "This rehearsal is finished. Start a new session to rehearse again.",
+        field: "answer",
+      };
+    }
+    if (!answer.trim()) {
+      return {
+        ok: false,
+        reason: "The answer is empty. Type an answer first.",
+        field: "answer",
+      };
+    }
+    if (answer.length > MAX_ANSWER_TEXT) {
+      return {
+        ok: false,
+        reason: `Answers must be ${MAX_ANSWER_TEXT} characters or fewer.`,
+        field: "answer",
+      };
+    }
+    // Live voice and the text loop would fight over the same turn, so the
+    // assistant answers in text: voice is torn down first, and the visitor
+    // can resume it with the room's own button.
+    if (voiceMode) {
+      teardownVoice();
+    }
+    const result = await submitTextAnswer(answer, { stayOnPage: true });
+    const state = await bridgeGetState();
+    if (result.completed) {
+      return {
+        ...state,
+        completed: true,
+        message:
+          "That was the fifth answer. The rehearsal is complete — end the session to see the summary.",
+      };
+    }
+    return state;
+  };
+
+  const bridgeEvaluateAnswer: RehevoPageBridge["evaluateAnswer"] = async (args) => {
+    const question = typeof args?.question === "string" ? args.question : "";
+    const answer = typeof args?.answer === "string" ? args.answer : "";
+    const session = await readSessionRow();
+    if (!session) {
+      return {
+        ok: false,
+        reason: "No rehearsal has started yet. Start a session first.",
+      };
+    }
+    const turns = await readTurns();
+    const userTurns = turns.filter((t) => t.role === "user");
+    if (userTurns.length === 0) {
+      return {
+        ok: false,
+        reason: "There is no answer to evaluate yet. Answer the current question first.",
+      };
+    }
+    // The answer belongs to the question asked just before it, not to the
+    // latest question on the page: submitting an answer already appends the
+    // next one.
+    const lastUserTurn = userTurns[userTurns.length - 1];
+    const precedingAi = turns.filter(
+      (t) => t.role === "ai" && t.turn_number < lastUserTurn.turn_number
+    );
+    const lastQuestion =
+      precedingAi.length > 0 ? precedingAi[precedingAi.length - 1].content : "";
+    const lastAnswer = lastUserTurn.content;
+    if (question.trim() !== lastQuestion) {
+      return {
+        ok: false,
+        reason: "That is not the question this answer was given to. Evaluate the answer against the question that came just before it.",
+        field: "question",
+      };
+    }
+    if (answer.trim() !== lastAnswer.trim()) {
+      return {
+        ok: false,
+        reason: "That is not the answer on record for this question. Evaluate the answer the visitor actually gave.",
+        field: "answer",
+      };
+    }
+    const res = await fetch("/api/ai/evaluate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId, prompt: lastQuestion, response: lastAnswer }),
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        reason: "The evaluation could not run. Try again, or finish the rehearsal and see the review.",
+      };
+    }
+    const data = (await res.json()) as {
+      score: number;
+      dimensions: { label: string; value: number }[];
+      observation: string;
+      dimension: string;
+    };
+    const evaluation: BridgeEvaluation = {
+      score: data.score,
+      dimensions: data.dimensions,
+      observation: data.observation,
+      dimension: data.dimension,
+      questionNumber: precedingAi.length,
+      question: lastQuestion,
+      answer: lastAnswer,
+    };
+    const existing = evaluationsRef.current.findIndex(
+      (e) => e.questionNumber === evaluation.questionNumber
+    );
+    if (existing >= 0) evaluationsRef.current[existing] = evaluation;
+    else evaluationsRef.current.push(evaluation);
+    return evaluation;
+  };
+
+  const bridgeCheckEndSession: RehevoPageBridge["checkEndSession"] = async (args) => {
+    const session = await readSessionRow();
+    if (!session) {
+      return {
+        ok: false,
+        reason: "No rehearsal has started yet. Start a session first.",
+      };
+    }
+    if (summaryRef.current) {
+      return {
+        ok: false,
+        reason: "This rehearsal already ended and its summary is shown below.",
+      };
+    }
+    const expectedVersion = args?.expectedVersion;
+    if (expectedVersion !== undefined && expectedVersion !== versionRef.current) {
+      return {
+        ok: false,
+        reason: "The rehearsal changed since you last looked. Read the current state again and confirm with the latest version.",
+        field: "expectedVersion",
+      };
+    }
+    const turns = await readTurns();
+    const userTurns = turns.filter((t) => t.role === "user");
+    const sc = getScenario(session.scenario_id);
+    return {
+      ok: true,
+      scenarioTitle: sc?.title ?? session.scenario_id,
+      answersGiven: userTurns.length,
+      totalQuestions: TOTAL_QUESTIONS,
+      status: session.status,
+    };
+  };
+
+  const bridgeEndSession: RehevoPageBridge["endSession"] = async (args) => {
+    const check = await bridgeCheckEndSession(args);
+    if (!check.ok) return check;
+    const session = await readSessionRow();
+    const turns = await readTurns();
+    const userTurns = turns.filter((t) => t.role === "user");
+    // Score any answers not evaluated yet, as the review page does.
+    for (const turn of userTurns) {
+      const aiBefore = turns.filter(
+        (t) => t.role === "ai" && t.turn_number < turn.turn_number
+      );
+      const qNum = aiBefore.length;
+      if (evaluationsRef.current.some((e) => e.questionNumber === qNum)) continue;
+      const prompt = aiBefore.length > 0 ? aiBefore[aiBefore.length - 1].content : "";
+      if (!prompt) continue;
+      try {
+        const res = await fetch("/api/ai/evaluate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId, prompt, response: turn.content }),
+          signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+        });
+        if (!res.ok) continue;
+        const data = (await res.json()) as {
+          score: number;
+          dimensions: { label: string; value: number }[];
+          observation: string;
+          dimension: string;
+        };
+        evaluationsRef.current.push({
+          score: data.score,
+          dimensions: data.dimensions,
+          observation: data.observation,
+          dimension: data.dimension,
+          questionNumber: qNum,
+          question: prompt,
+          answer: turn.content,
+        });
+      } catch {
+        // Keep going — the summary covers whatever scored.
+      }
+    }
+    const evals = evaluationsRef.current;
+    const avg =
+      evals.length > 0
+        ? evals.reduce((s, e) => s + e.score, 0) / evals.length
+        : 0;
+    const labels = ["Composure", "Clarity", "Specificity", "Reasoning", "Delivery"];
+    const dimensions = labels.map((label) => {
+      const values = evals.flatMap((e) =>
+        e.dimensions.filter((d) => d.label === label).map((d) => d.value)
+      );
+      return {
+        label,
+        value:
+          values.length > 0
+            ? Math.round(values.reduce((a, b) => a + b, 0) / values.length)
+            : 0,
+      };
+    });
+    const lowest =
+      evals.length > 0
+        ? evals.reduce((a, b) => (b.score < a.score ? b : a))
+        : null;
+    const sc = session ? getScenario(session.scenario_id) : undefined;
+    const summary: BridgeSummary = {
+      ok: true,
+      scenarioTitle: sc?.title ?? session?.scenario_id ?? "",
+      answersGiven: userTurns.length,
+      totalQuestions: TOTAL_QUESTIONS,
+      averageScore: Math.round(avg),
+      dimensions,
+      summaryText: sessionSummaryText(avg),
+      weakestMoment: lowest
+        ? {
+            questionNumber: lowest.questionNumber,
+            score: lowest.score,
+            observation: lowest.observation,
+            dimension: lowest.dimension,
+          }
+        : null,
+      evaluations: evals.map((e) => ({ ...e })),
+      reviewUrl: `/rehearsal/${sessionId}/review`,
+    };
+    summaryRef.current = summary;
+    // Complete in the DB but stay on the room page, so the assistant can hand
+    // the summary back in the chat. The visitor reaches the full review from
+    // the summary's reviewUrl, or by reloading (completed sessions redirect
+    // to review).
+    teardownVoice();
+    await supabase
+      .from("rehearsal_sessions")
+      .update({ status: "completed", completed_at: new Date().toISOString() })
+      .eq("id", sessionId);
+    versionRef.current += 1;
+    setState("completed");
+    setNotice(
+      "Rehearsal complete — your summary is in the chat. The full review is on the review page."
+    );
+    return summary;
+  };
+
+  // ── Publish the assistant bridge ──────────────────────────────────────
+  // No dependency array on purpose: the closures above read the latest
+  // render's state, so re-publish after every render. The assignment is
+  // cheap, and the assistant always talks to the live room.
+  useEffect(() => {
+    window.__rehevoPage = {
+      catalogIds: () => SCENARIOS.map((s) => s.id),
+      getState: bridgeGetState,
+      startSession: bridgeStartSession,
+      getNextQuestion: bridgeGetNextQuestion,
+      submitAnswer: bridgeSubmitAnswer,
+      evaluateAnswer: bridgeEvaluateAnswer,
+      checkEndSession: bridgeCheckEndSession,
+      endSession: bridgeEndSession,
+    };
+    return () => {
+      delete window.__rehevoPage;
+    };
+  });
 
   const exitRoom = async () => {
     if (exiting) return;
@@ -905,6 +1544,9 @@ export default function RehearsalRoomClient({
           )}
         </AnimatePresence>
       </div>
+
+      {/* ── Agent assistant (Cognizant agentic web) ── */}
+      <AssistantSection />
 
       {/* ── Bottom: progress + privacy ── */}
       <footer className="relative z-10 w-full max-w-[1440px] mx-auto px-6 md:px-12 lg:px-16 pb-6">
