@@ -117,6 +117,7 @@ export default async function SessionsPage() {
       score,
       scoreNote,
       hasReport: Boolean(report),
+      aiMode: report ? (report.aiMode === "mock" ? "mock" : "live") : null,
       dimensions: report ? report.dimensions : [],
       momentCount: report ? report.moments.length : 0,
     };

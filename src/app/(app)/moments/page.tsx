@@ -123,7 +123,9 @@ export default async function MomentsPage() {
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-xs text-surface-light/70">
                     {scenarioTitle} · {date}
-                    {aiMode === "mock" ? " · Demo mode" : ""}
+                    {aiMode === "mock"
+                      ? " · Demo mode: sample estimates"
+                      : " · Live AI evaluation"}
                   </p>
                   <p className="text-xs font-medium text-rehevo-amber tabular-nums">
                     {Math.round(moment.score)}/100

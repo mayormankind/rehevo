@@ -30,6 +30,7 @@ export interface SessionRow {
   /** Why there is no score, in plain words. Null when a report exists. */
   scoreNote: string | null;
   hasReport: boolean;
+  aiMode: "live" | "mock" | null;
   dimensions: { label: string; value: number }[];
   momentCount: number;
 }
@@ -153,6 +154,13 @@ function SessionCard({ row }: { row: SessionRow }) {
             {row.statusGroup === "completed" &&
               row.scoreNote === "No saved report yet" &&
               " Open the reflection to generate one."}
+          </p>
+        )}
+        {row.hasReport && (
+          <p className="text-[10px] font-medium tracking-wide text-surface-light/70">
+            {row.aiMode === "mock"
+              ? "Demo mode: sample estimates, not a real AI evaluation"
+              : "Live AI evaluation"}
           </p>
         )}
         {row.dimensions.map((d) => (

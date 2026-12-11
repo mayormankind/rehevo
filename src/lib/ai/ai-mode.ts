@@ -16,6 +16,13 @@ export function aiModeFields(aiMode: AiMode): {
   };
 }
 
+/** Plain label for a saved report, so live and demo scores are never confused. */
+export function reportAiLabel(aiMode: AiMode | null | undefined): string {
+  return aiMode === "mock"
+    ? "Demo mode: sample estimates, not a real AI evaluation"
+    : "Live AI evaluation";
+}
+
 export function isMockAi(value: unknown): boolean {
   return value === "mock";
 }

@@ -179,7 +179,7 @@ function MobileNav({ displayName }: { displayName: string }) {
 
 function AppShellHeader({ displayName }: { displayName: string }) {
   return (
-    <header className="sticky top-0 z-40 bg-ink-950/85 backdrop-blur-sm border-b border-surface-light/[0.07]">
+    <header className="sticky top-0 z-40 bg-ink-950/85 backdrop-blur-sm border-b border-surface-light/[0.07] print:hidden">
       <div className="relative w-full max-w-[1440px] mx-auto px-6 md:px-12 lg:px-16 h-14 flex items-center justify-between">
         <Link href="/dashboard" aria-label="REHEVO — Dashboard">
           <Image
@@ -203,7 +203,7 @@ function AppShellHeader({ displayName }: { displayName: string }) {
 
 function AppShellFooter() {
   return (
-    <footer className="border-t border-surface-light/[0.07]">
+    <footer className="border-t border-surface-light/[0.07] print:hidden">
       <div className="w-full max-w-[1440px] mx-auto px-6 md:px-12 lg:px-16 py-4 flex items-center justify-between">
         <p className="text-[10px] text-surface-light/30 tracking-wide">
           Private rehearsal environment

@@ -119,7 +119,9 @@ export default async function ReportsPage() {
                     </h2>
                     <p className="text-xs font-medium text-rehevo-amber tabular-nums">
                       Overall {Math.round(report.overallScore)}/100
-                      {report.aiMode === "mock" ? " · Demo mode" : ""}
+                      {report.aiMode === "mock"
+                        ? " · Demo mode: sample estimates"
+                        : " · Live AI evaluation"}
                     </p>
                   </div>
                   <p className="mt-1 text-xs text-surface-light/70">
