@@ -47,12 +47,30 @@ export async function GET() {
     );
   }
 
+  // Saved reports and drill attempts (P1 tables). Tolerate the tables not
+  // existing yet, before the migration is applied, by omitting them.
+  const [{ data: reports, error: reportsError }, { data: drillAttempts, error: drillError }] =
+    await Promise.all([
+      supabase
+        .from("rehearsal_reports")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("evaluated_at", { ascending: true }),
+      supabase
+        .from("drill_attempts")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: true }),
+    ]);
+
   const payload = buildAccountExport({
     exportedAt: new Date().toISOString(),
     user: { id: user.id, email: user.email ?? null },
     profile: profile ?? null,
     sessions: sessions ?? [],
     turns: turns ?? [],
+    ...(reportsError ? {} : { reports: reports ?? [] }),
+    ...(drillError ? {} : { drillAttempts: drillAttempts ?? [] }),
   });
 
   return new Response(JSON.stringify(payload, null, 2), {

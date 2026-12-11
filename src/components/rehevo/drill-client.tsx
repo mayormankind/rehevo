@@ -35,6 +35,8 @@ interface DrillResult {
 interface DrillClientProps {
   sessionId: string;
   scenarioId: string;
+  /** Turn number of the saved-report moment being drilled. */
+  momentTurnNumber: number;
   originalPrompt: string;
   retryPrompt: string;
   originalResponse: string;
@@ -86,6 +88,7 @@ function Card({
 export default function DrillClient({
   sessionId,
   scenarioId,
+  momentTurnNumber,
   originalPrompt,
   retryPrompt,
   originalResponse,
@@ -104,12 +107,17 @@ export default function DrillClient({
   const [done, setDone] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
   const [result, setResult] = useState<DrillResult | null>(null);
+  const [saveState, setSaveState] = useState<"saved" | "not-saved" | null>(
+    null
+  );
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const submit = async () => {
     const response = attempt.trim();
     if (!response || done || evaluating) return;
     setEvaluating(true);
 
+    let evaluated: DrillResult;
     try {
       const res = await fetch("/api/ai/evaluate", {
         method: "POST",
@@ -122,23 +130,55 @@ export default function DrillClient({
       const data = (await res.json()) as DrillResult;
       if (typeof data.score !== "number" || !data.observation)
         throw new Error("Incomplete evaluation");
-      setResult({ ...data, dimensions: data.dimensions ?? [] });
+      evaluated = { ...data, dimensions: data.dimensions ?? [] };
     } catch {
       // Evaluator unavailable — mock keeps the drill honest about
       // overall movement, but contributes no fabricated dimensions.
       const mock = evaluateMoment(response);
-      setResult({ ...aiModeFields("mock"), ...mock, dimensions: [] });
+      evaluated = { ...aiModeFields("mock"), ...mock, dimensions: [] };
+    }
+    setResult(evaluated);
+
+    // Persist the attempt in drill_attempts — never in rehearsal_turns,
+    // which stays the immutable transcript of the original rep. If saving
+    // fails, say so plainly instead of pretending it was stored.
+    try {
+      const saveRes = await fetch("/api/drill-attempts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId,
+          momentTurnNumber,
+          prompt: retryPrompt,
+          response,
+          score: evaluated.score,
+          dimensions: evaluated.dimensions,
+          observation: evaluated.observation,
+          dimension: evaluated.dimension || dimension,
+          aiMode: evaluated.aiMode ?? "live",
+        }),
+        signal: AbortSignal.timeout(20_000),
+      });
+      const saveData = (await saveRes.json().catch(() => null)) as {
+        saved?: boolean;
+        error?: string;
+      } | null;
+      if (saveRes.ok && saveData?.saved) {
+        setSaveState("saved");
+      } else {
+        setSaveState("not-saved");
+        setSaveError(
+          saveData?.error ??
+            "This attempt could not be saved. It is shown here only."
+        );
+      }
+    } catch {
+      setSaveState("not-saved");
+      setSaveError("This attempt could not be saved. It is shown here only.");
     }
 
     setEvaluating(false);
     setDone(true);
-
-    // TODO(M6): persist drill attempts via a dedicated `drill_attempts`
-    // table (session_id, moment_turn_number, attempt_index, response,
-    // score, created_at) — NEVER write attempts into `rehearsal_turns`,
-    // which must remain the immutable transcript of the original rep.
-    // The UI here already treats the attempt as local state, so wiring
-    // persistence later should only touch this function.
   };
 
   // Comparison rows — only real numbers. The targeted dimension row is
@@ -242,9 +282,11 @@ export default function DrillClient({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* ORIGINAL */}
           <Card label="Original">
-            <p className="text-[11px] font-mono text-surface-light/35 tabular-nums mb-2">
-              {timestamp}
-            </p>
+            {timestamp && (
+              <p className="text-[11px] font-mono text-surface-light/65 tabular-nums mb-2">
+                {timestamp}
+              </p>
+            )}
             <p className="font-serif italic text-lg leading-snug text-surface-light/85 mb-5">
               &ldquo;{originalPrompt}&rdquo;
             </p>
@@ -337,9 +379,14 @@ export default function DrillClient({
                   style={{ width: done ? "100%" : "50%" }}
                 />
               </div>
-              <div className="flex items-center gap-1.5 mt-4 text-[10px] text-surface-light/35">
+              <div className="flex items-center gap-1.5 mt-4 text-[11px] text-surface-light/70">
                 <Lock className="w-3 h-3" />
-                This drill stays inside this rehearsal.
+                {saveState === "saved"
+                  ? "Attempt saved to your account."
+                  : saveState === "not-saved"
+                    ? (saveError ??
+                      "This attempt could not be saved. It is shown here only.")
+                    : "Your attempt is saved to your account when you submit it."}
               </div>
             </div>
           </Card>
@@ -409,8 +456,14 @@ export default function DrillClient({
               transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
               className="mt-8 rounded-lg border border-surface-light/10 bg-ink-900/50 backdrop-blur-sm p-5 md:p-6"
             >
-              <p className="text-[9px] font-medium tracking-[0.22em] uppercase text-surface-light/40 mb-5">
-                What changed?
+              <p className="text-[9px] font-medium tracking-[0.22em] uppercase text-surface-light/65 mb-2">
+                What changed? Scores are out of 100.
+              </p>
+              <p className="text-xs text-surface-light/75 mb-5" role="status">
+                {saveState === "saved"
+                  ? "This attempt was saved to your account."
+                  : (saveError ??
+                    "This attempt could not be saved. It is shown here only.")}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="flex flex-col gap-3">

@@ -40,7 +40,7 @@ export default async function ScenariosPage() {
           <div className="max-w-xl">
             <div className="flex items-center gap-3 mb-6">
               <span className="h-px w-6 bg-rehevo-amber/80" />
-              <p className="text-xs font-medium tracking-[0.22em] uppercase text-surface-light/60">
+              <p className="text-xs font-medium tracking-[0.22em] uppercase text-surface-light/80">
                 Scenarios
               </p>
             </div>
@@ -49,9 +49,10 @@ export default async function ScenariosPage() {
               <br />
               before it matters.
             </h1>
-            <p className="mt-5 text-sm md:text-base text-surface-light/60 leading-relaxed max-w-md">
+            <p className="mt-5 text-sm md:text-base text-surface-light/80 leading-relaxed max-w-md">
               Explore our range of scenarios and find the one that matches your
-              next big moment.
+              next big moment. Each rehearsal is 5 questions, about 10-15
+              minutes, and you can speak or type.
             </p>
           </div>
         </div>

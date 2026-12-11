@@ -1,6 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { getAIPromptWithMode } from "@/lib/ai/openai-engine";
 import type { TurnMessage } from "@/lib/ai/openai-engine";
+import {
+  checkAiRateLimit,
+  rateLimitResponse,
+} from "@/lib/ai/rate-limit-server";
 
 export async function POST(request: Request) {
   // Auth — only the session owner can generate prompts for their session
@@ -33,6 +37,11 @@ export async function POST(request: Request) {
   if (!session) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
+
+  // Per-user limit (60/hour): far above a normal 5-question rehearsal,
+  // low enough to stop scripted abuse of the AI key.
+  const rateLimit = await checkAiRateLimit(data.claims.sub, "turn");
+  if (!rateLimit.allowed) return rateLimitResponse(rateLimit);
 
   // Conversation history is also read from the DB so the AI only ever
   // sees the persisted transcript of this user's own session.

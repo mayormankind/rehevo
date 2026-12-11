@@ -21,7 +21,7 @@ export const SCENARIOS: Scenario[] = [
     longDescription:
       "Practice answering unexpected questions about your decisions, past failures, and how you handle feedback under pressure.",
     question: "Walk me through a decision you made that didn't work out.",
-    duration: "~ 42 min",
+    duration: "5 questions · about 10-15 min",
     image: "/images/hero/enter-the-room.png",
     focus: "Communication & Confidence",
   },
@@ -34,7 +34,7 @@ export const SCENARIOS: Scenario[] = [
     longDescription:
       "Rehearse explaining metrics, defending choices, and handling executive-level pushback in a high-stakes presentation setting.",
     question: "What's the one metric that tells you if this quarter worked?",
-    duration: "~ 45 min",
+    duration: "5 questions · about 10-15 min",
     image: "/images/hero/hero-desktop.png",
     focus: "Delivery & Structure",
   },
@@ -46,7 +46,7 @@ export const SCENARIOS: Scenario[] = [
     longDescription:
       "Practice articulating your vision, defending your market position, and answering tough questions about traction and timing.",
     question: "Why is now the right time for this, and why are you the team?",
-    duration: "~ 40 min",
+    duration: "5 questions · about 10-15 min",
     image: "/images/hero/final-cta.png",
     focus: "Reasoning & Specificity",
   },
@@ -59,7 +59,7 @@ export const SCENARIOS: Scenario[] = [
       "Practice responding to critical questions about your methodology, findings, and the limitations of your research.",
     question:
       "How would your findings change if your core assumption is wrong?",
-    duration: "~ 50 min",
+    duration: "5 questions · about 10-15 min",
     image: "/images/hero/moment.png",
     focus: "Reasoning & Composure",
   },
@@ -71,7 +71,7 @@ export const SCENARIOS: Scenario[] = [
     longDescription:
       "Practice giving constructive feedback, addressing underperformance, and handling emotional reactions with composure.",
     question: "How do you think things are going, from your perspective?",
-    duration: "~ 30 min",
+    duration: "5 questions · about 10-15 min",
     image: "/images/hero/the-reflection-bg.png",
     focus: "Clarity & Composure",
   },

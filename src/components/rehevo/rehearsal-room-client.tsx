@@ -298,6 +298,30 @@ export default function RehearsalRoomClient({
       .update({ status: "completed", completed_at: new Date().toISOString() })
       .eq("id", sessionId);
     setState("completed");
+
+    // Best-effort: save the report now so the reflection opens with the
+    // same scores every time. If this fails, say so plainly and let the
+    // reflection's Generate report button do it instead. The rehearsal
+    // itself is already complete either way.
+    setNotice("Rehearsal complete. Saving your report…");
+    let reportSaved = false;
+    try {
+      const res = await fetch(`/api/reports/${sessionId}/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(60_000),
+      });
+      reportSaved = res.ok;
+    } catch {
+      reportSaved = false;
+    }
+    if (!reportSaved) {
+      setNotice(
+        "Your report could not be saved yet. Your answers are saved, and you can generate the report from your reflection."
+      );
+      // Give the notice a moment to be read before moving on.
+      await new Promise((resolve) => setTimeout(resolve, 1800));
+    }
     router.push(`/rehearsal/${sessionId}/review`);
   };
 
@@ -807,7 +831,7 @@ export default function RehearsalRoomClient({
 
         {/* Notice — voice/mic/connectivity issues, honest not silent */}
         {notice && (
-          <p className="mt-3 text-[11px] text-rehevo-amber/80 max-w-[300px] leading-relaxed">
+          <p role="status" className="mt-3 text-xs text-rehevo-amber max-w-[360px] leading-relaxed">
             {notice}
           </p>
         )}

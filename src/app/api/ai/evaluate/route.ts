@@ -1,5 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { evaluateTurn } from "@/lib/ai/openai-engine";
+import {
+  checkAiRateLimit,
+  rateLimitResponse,
+} from "@/lib/ai/rate-limit-server";
 
 /**
  * Evaluate a single response — used by the drill experience for second
@@ -34,6 +38,10 @@ export async function POST(request: Request) {
   if (!session) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
+
+  // Per-user limit (30/hour): a drill-heavy hour stays well under it.
+  const rateLimit = await checkAiRateLimit(data.claims.sub, "evaluate");
+  if (!rateLimit.allowed) return rateLimitResponse(rateLimit);
 
   // evaluation.aiMode is "mock" when heuristic estimates replaced live AI.
   const evaluation = await evaluateTurn(session.scenario_id, prompt, response);

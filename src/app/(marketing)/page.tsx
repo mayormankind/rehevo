@@ -80,7 +80,7 @@ export default function MarketingPage() {
             </Link>
           ) : (
             <>
-              <Link href="/login" className="text-foreground/70 hover:text-foreground transition-colors">
+              <Link href="/login" className="text-foreground/85 hover:text-foreground transition-colors">
                 Sign in
               </Link>
               <Link href="/signup">
@@ -154,6 +154,7 @@ export default function MarketingPage() {
               <nav className="flex-1 flex flex-col px-6 pt-6">
                 {[
                   { label: "How it works", href: "/how-it-works" },
+                  { label: "Why Rehevo", href: "/how-it-works" },
                   { label: "Scenarios", href: "/scenarios" },
                   { label: "Try the demo", href: "/demo" },
                   { label: "Pricing", href: "/pricing" },
@@ -227,7 +228,7 @@ export default function MarketingPage() {
                     </Link>
                   </>
                 )}
-                <p className="text-center text-[10px] tracking-[0.16em] uppercase text-foreground/25 pt-2">
+                <p className="text-center text-[10px] tracking-[0.16em] uppercase text-foreground/70 pt-2">
                   Private by design
                 </p>
               </motion.div>
@@ -253,7 +254,7 @@ export default function MarketingPage() {
 
         <div className="relative z-10 w-full max-w-[1440px] mx-auto px-6 md:px-12 lg:px-16 pt-32 pb-20">
           <div className="max-w-2xl">
-            <p className="text-xs font-medium tracking-[0.2em] uppercase text-foreground/60 mb-6 flex items-center gap-2">
+            <p className="text-xs font-medium tracking-[0.2em] uppercase text-foreground/80 mb-6 flex items-center gap-2">
               <StageCue type={2} /> High-stakes communication rehearsal
             </p>
 
@@ -261,8 +262,12 @@ export default function MarketingPage() {
               Practice the moment before it matters.
             </h1>
 
-            <p className="text-lg md:text-xl text-foreground/70 leading-relaxed max-w-xl mb-10">
+            <p className="text-lg md:text-xl text-foreground/85 leading-relaxed max-w-xl mb-5">
               Important interviews. Difficult questions. Big presentations. Rehevo gives you a private room to practice them before the real moment arrives.
+            </p>
+            <p className="text-base text-foreground/80 leading-relaxed max-w-xl mb-10">
+              Speak or type your answers to 5 questions. It takes about
+              10-15 minutes, and it is free in early access while we build.
             </p>
 
             <div className="flex flex-col sm:flex-row items-start gap-4 mb-12">
