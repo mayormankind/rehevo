@@ -117,7 +117,7 @@ export default function HelpPage() {
 
         <div className="mt-16 pt-8 border-t border-foreground/[0.07]">
           <p className="text-sm text-foreground/60 mb-2">
-            Still need help?
+            Still need help? Email us at <a href="mailto:rehevolve@gmail.com" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">rehevolve@gmail.com</a>.
           </p>
           <Link href="/contact">
             <button

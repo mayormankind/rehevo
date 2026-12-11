@@ -73,7 +73,7 @@ export default function PrivacyPage() {
 
         <div className="mt-16 pt-8 border-t border-foreground/[0.07]">
           <p className="text-xs text-foreground/40">
-            Questions about your privacy? Start with the{" "}
+            Questions about your privacy? Email us at <a href="mailto:rehevolve@gmail.com" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">rehevolve@gmail.com</a>, start with the{" "}
             <Link href="/help" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">
               Help page
             </Link>

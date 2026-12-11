@@ -41,7 +41,7 @@ export default function ContactPage() {
             <p className="text-sm text-foreground/55 leading-relaxed">
               For questions about Rehevo, features, or how to get started.
             </p>
-            <p className="text-sm text-surface-light/60 mt-1">For account data, use Settings to export or delete your data. A public contact email is not confirmed yet in early access.</p>
+            <p className="text-sm text-surface-light/60 mt-1">Email us at <a href="mailto:rehevolve@gmail.com" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">rehevolve@gmail.com</a>.</p>
           </div>
 
           <div className="flex flex-col gap-2 pb-10 border-b border-foreground/[0.07]">
@@ -49,7 +49,7 @@ export default function ContactPage() {
             <p className="text-sm text-foreground/55 leading-relaxed">
               For technical issues, account problems, or help with a rehearsal session.
             </p>
-            <p className="text-sm text-surface-light/60 mt-1">For account data, use Settings to export or delete your data. A public contact email is not confirmed yet in early access.</p>
+            <p className="text-sm text-surface-light/60 mt-1">Email us at <a href="mailto:rehevolve@gmail.com" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">rehevolve@gmail.com</a>. For account data, you can also use Settings to export or delete your data.</p>
           </div>
 
           <div className="flex flex-col gap-2 pb-10 border-b border-foreground/[0.07]">
@@ -57,7 +57,7 @@ export default function ContactPage() {
             <p className="text-sm text-foreground/55 leading-relaxed">
               For privacy, data, or legal matters.
             </p>
-            <p className="text-sm text-surface-light/60 mt-1">For account data, use Settings to export or delete your data. A public contact email is not confirmed yet in early access.</p>
+            <p className="text-sm text-surface-light/60 mt-1">Email us at <a href="mailto:rehevolve@gmail.com" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">rehevolve@gmail.com</a>. For account data, you can also use Settings to export or delete your data.</p>
           </div>
 
           <div className="flex flex-col gap-2">

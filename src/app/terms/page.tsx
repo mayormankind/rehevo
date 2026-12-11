@@ -73,7 +73,7 @@ export default function TermsPage() {
 
         <div className="mt-16 pt-8 border-t border-foreground/[0.07]">
           <p className="text-xs text-foreground/40">
-            Questions? Start with the <Link href="/help" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">Help page</Link>.
+            Questions about these terms? Email us at <a href="mailto:rehevolve@gmail.com" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">rehevolve@gmail.com</a>, or start with the <Link href="/help" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">Help page</Link>.
           </p>
         </div>
       </div>
