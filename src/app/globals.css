@@ -115,6 +115,11 @@ body {
 
 /* Onboarding spotlight tour (driver.js popover, themed to Rehevo ink) */
 .driver-popover.rehevo-tour-popover {
+  /* Solid and fully opaque from the first frame: no translucent
+     fade-in where page text shows through the tooltip. */
+  opacity: 1 !important;
+  transition: none !important;
+  animation: none !important;
   background-color: #171d24;
   color: #ebe6e1;
   border: 1px solid rgba(235, 230, 225, 0.14);
@@ -193,5 +198,44 @@ body {
   .driver-popover.rehevo-tour-popover {
     max-width: calc(100vw - 24px);
     padding: 16px;
+  }
+}
+
+/* Report print: light page, dark text, no app chrome or tour. */
+@media print {
+  :root {
+    color-scheme: light;
+  }
+  body {
+    background: #ffffff !important;
+    color: #1a120a !important;
+  }
+  .driver-popover,
+  .driver-overlay {
+    display: none !important;
+  }
+  .rehevo-report-print {
+    background: #ffffff !important;
+    color: #1a120a !important;
+    min-height: auto !important;
+  }
+  .rehevo-report-print * {
+    color: #1a120a !important;
+    background-color: transparent !important;
+    border-color: #d8cfc2 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  .rehevo-report-print section,
+  .rehevo-report-print h1,
+  .rehevo-report-print h2,
+  .rehevo-report-print h3 {
+    break-inside: avoid;
+  }
+  .rehevo-report-print a {
+    text-decoration: none !important;
+  }
+  @page {
+    margin: 16mm;
   }
 }

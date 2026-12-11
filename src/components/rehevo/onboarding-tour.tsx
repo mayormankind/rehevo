@@ -228,8 +228,9 @@ export function OnboardingTour() {
           .matches,
         smoothScroll: true,
         overlayColor: "#05080b",
-        overlayOpacity: 0.72,
-        stagePadding: 8,
+        overlayOpacity: 0.8,
+        popoverOffset: 16,
+        stagePadding: 10,
         stageRadius: 12,
         popoverClass: "rehevo-tour-popover",
         steps: steps.map((s, i) => ({
@@ -241,7 +242,7 @@ export function OnboardingTour() {
             title: s.title,
             description: s.description,
             side: s.side ?? "bottom",
-            align: "center" as const,
+            align: s.align ?? ("center" as const),
           },
         })),
         onNextClick: () => {

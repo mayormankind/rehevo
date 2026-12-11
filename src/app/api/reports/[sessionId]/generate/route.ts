@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { aiModeFields } from "@/lib/ai/ai-mode";
 import {
@@ -18,6 +19,15 @@ import {
  * alreadySaved: true and no AI re-run, so scores never drift between
  * visits. Mock evaluation is disclosed via aiMode/fallbackReason.
  */
+function revalidateReportPages(sessionId: string) {
+  revalidatePath(`/rehearsal/${sessionId}/review`);
+  revalidatePath(`/reports/${sessionId}`);
+  revalidatePath("/reports");
+  revalidatePath("/sessions");
+  revalidatePath("/moments");
+  revalidatePath("/dashboard");
+}
+
 export async function POST(
   _request: Request,
   { params }: { params: Promise<{ sessionId: string }> }
@@ -62,6 +72,7 @@ export async function POST(
     );
   }
   if (existing.report) {
+    revalidateReportPages(session.id);
     return Response.json({
       report: existing.report,
       alreadySaved: true,
@@ -112,6 +123,7 @@ export async function POST(
       allTurns,
       userId
     );
+    revalidateReportPages(session.id);
     return Response.json({
       report,
       alreadySaved: false,

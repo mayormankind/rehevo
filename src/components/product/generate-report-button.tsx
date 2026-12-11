@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 
@@ -19,6 +19,7 @@ export function GenerateReportButton({
   label?: string;
 }) {
   const router = useRouter();
+  const [, startTransition] = useTransition();
   const [state, setState] = useState<"idle" | "loading" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -43,7 +44,13 @@ export function GenerateReportButton({
         );
       }
       setState("done");
-      router.refresh();
+      // Refresh the server-rendered reflection, report and sessions
+      // data in place, so saved scores appear without a manual reload.
+      // The generate route also revalidates those paths server side,
+      // which clears the client router cache for them.
+      startTransition(() => {
+        router.refresh();
+      });
     } catch (e) {
       setState("idle");
       setError(

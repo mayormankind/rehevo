@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ArrowLeft, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { MockAiBanner } from "@/components/rehevo/mock-ai-banner";
+import { AiModeLabel, MockAiBanner } from "@/components/rehevo/mock-ai-banner";
 import { GenerateReportButton } from "@/components/product/generate-report-button";
 import { SCORE_SCALE_NOTE } from "@/lib/reports/report";
 import type { AiMode } from "@/lib/ai/ai-mode";
@@ -177,7 +177,12 @@ export function ReflectionClient({
               </div>
             </div>
 
-            {hasReport && <MockAiBanner aiMode={aiMode} tone="light" />}
+            {hasReport && (
+              <div className="flex flex-col items-start gap-3">
+                <AiModeLabel aiMode={aiMode} savedLabel={evaluatedLabel} tone="light" />
+                <MockAiBanner aiMode={aiMode} tone="light" />
+              </div>
+            )}
 
             {/* Summary statement */}
             <div>
@@ -192,7 +197,6 @@ export function ReflectionClient({
               {hasReport && (
                 <p className="mt-3 text-xs text-[#3d2b1a]/75 leading-relaxed max-w-[560px]">
                   {SCORE_SCALE_NOTE}
-                  {evaluatedLabel && ` Report saved on ${evaluatedLabel}.`}
                 </p>
               )}
               {!hasReport && moments.length > 0 && status === "completed" && (

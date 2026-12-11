@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Download, Printer } from "lucide-react";
-import { MockAiBanner } from "@/components/rehevo/mock-ai-banner";
+import { AiModeLabel, MockAiBanner } from "@/components/rehevo/mock-ai-banner";
 import { GenerateReportButton } from "@/components/product/generate-report-button";
 import { SCORE_SCALE_NOTE, type PersistedReport } from "@/lib/reports/report";
 
@@ -62,7 +62,7 @@ export function ReportClient({
     : null;
 
   return (
-    <main className="min-h-screen bg-ink-950 text-surface-light antialiased">
+    <main className="rehevo-report-print min-h-screen bg-ink-950 text-surface-light antialiased">
       <div className="mx-auto w-full max-w-[960px] px-6 py-12 md:px-12 md:py-16">
         <div className="flex items-center gap-3 mb-5">
           <span className="h-px w-6 bg-rehevo-amber" />
@@ -121,7 +121,11 @@ export function ReportClient({
           </div>
         ) : (
           <>
-            <div className="mt-6">
+            <div className="mt-6 flex flex-col items-start gap-3">
+              <AiModeLabel
+                aiMode={report.aiMode === "mock" ? "mock" : "live"}
+                savedLabel={evaluatedLabel}
+              />
               <MockAiBanner
                 aiMode={report.aiMode === "mock" ? "mock" : "live"}
               />
@@ -130,7 +134,6 @@ export function ReportClient({
             <section data-tour="report-summary" className="mt-10">
               <p className="text-[11px] font-medium tracking-[0.16em] uppercase text-surface-light/70">
                 Overall {Math.round(report.overallScore)}/100
-                {evaluatedLabel && ` · Saved ${evaluatedLabel}`}
               </p>
               <h2 className="mt-3 font-serif text-3xl leading-[1.15] tracking-tight max-w-[640px]">
                 {report.summary}

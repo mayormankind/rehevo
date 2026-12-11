@@ -34,6 +34,7 @@ export interface TourStepDef {
   title: string;
   description: string;
   side?: "top" | "bottom" | "left" | "right";
+  align?: "start" | "center" | "end";
   /** When this part is already done, the copy says so up front. */
   progressKey?: keyof TourProgress;
 }
@@ -85,7 +86,8 @@ function baseSteps(): TourStepDef[] {
       title: "Add a little context",
       description:
         "Tell Rehevo what this conversation is about and what you want from it. Both boxes are optional, but a sentence or two makes the questions feel much more real. Opening this page does not start anything.",
-      side: "bottom",
+      side: "top",
+      align: "start",
     },
     {
       id: "setup-intensity",
@@ -94,7 +96,8 @@ function baseSteps(): TourStepDef[] {
       title: "Choose the intensity",
       description:
         "Supportive is gentle and encouraging. Hostile pushes back hardest, like the real thing on a bad day. Start where you feel comfortable. You can save a default intensity in Account settings.",
-      side: "top",
+      side: "bottom",
+      align: "start",
     },
     {
       id: "setup-how-it-works",
@@ -123,6 +126,7 @@ function baseSteps(): TourStepDef[] {
       description:
         "Every rehearsal you start is saved here with its status. Completed sessions show a saved score out of 100. Older sessions without a saved report are labelled that way, so you know what is real. After you finish a rehearsal, this is also where you open your reflection and your report.",
       side: "top",
+      align: "start",
       progressKey: "hasSessions",
     },
     {
@@ -132,7 +136,8 @@ function baseSteps(): TourStepDef[] {
       title: "Your progress",
       description:
         "These numbers sum up your practice so far, including how many sessions you have finished and your average saved score. Watch them move as you do more reps.",
-      side: "bottom",
+      side: "left",
+      align: "start",
       progressKey: "hasCompleted",
     },
     {
@@ -143,6 +148,7 @@ function baseSteps(): TourStepDef[] {
       description:
         "Moments are the individual answers that mattered most, especially your weakest ones. Revisit a moment to see what happened, then run a short drill to try that answer again.",
       side: "top",
+      align: "start",
       progressKey: "hasCompleted",
     },
     {
