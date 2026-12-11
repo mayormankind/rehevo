@@ -11,6 +11,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { SCORE_SCALE_NOTE } from "@/lib/reports/report";
 
 export type StatusGroup = "completed" | "in-progress" | "paused";
 
@@ -24,8 +25,11 @@ export interface SessionRow {
   status: string;
   statusGroup: StatusGroup;
   date: string;
-  durationMin: number | null;
+  durationLabel: string | null;
   score: number | null;
+  /** Why there is no score, in plain words. Null when a report exists. */
+  scoreNote: string | null;
+  hasReport: boolean;
   dimensions: { label: string; value: number }[];
   momentCount: number;
 }
@@ -87,8 +91,8 @@ function ScoreRing({ score }: { score: number | null }) {
           {score ?? "–"}
         </span>
       </div>
-      <span className="text-[9px] font-medium tracking-[0.16em] uppercase text-surface-light/40">
-        Overall
+      <span className="text-[9px] font-medium tracking-[0.16em] uppercase text-surface-light/65">
+        Overall /100
       </span>
     </div>
   );
@@ -119,11 +123,11 @@ function SessionCard({ row }: { row: SessionRow }) {
         <h3 className="font-serif text-lg md:text-xl text-surface-light leading-snug truncate">
           {row.scenarioTitle}
         </h3>
-        <p className="text-[10px] text-surface-light/40 mt-1 tracking-wide">
+        <p className="text-[10px] text-surface-light/65 mt-1 tracking-wide">
           {row.scenarioLabel} · {row.date}
-          {row.durationMin !== null && ` · ${row.durationMin} min`}
+          {row.durationLabel !== null && ` · ${row.durationLabel}`}
         </p>
-        <p className="text-xs text-surface-light/55 leading-relaxed mt-2 line-clamp-2 hidden sm:block">
+        <p className="text-xs text-surface-light/70 leading-relaxed mt-2 line-clamp-2 hidden sm:block">
           {row.description}
         </p>
       </div>
@@ -143,9 +147,17 @@ function SessionCard({ row }: { row: SessionRow }) {
 
       {/* Dimensions */}
       <div className="col-start-2 col-span-2 row-start-2 lg:col-start-5 lg:col-span-1 lg:row-start-1 flex flex-col gap-2 min-w-0">
+        {row.dimensions.length === 0 && (
+          <p className="text-xs leading-relaxed text-surface-light/70">
+            {row.scoreNote ?? "No saved scores for this session yet."}
+            {row.statusGroup === "completed" &&
+              row.scoreNote === "No saved report yet" &&
+              " Open the reflection to generate one."}
+          </p>
+        )}
         {row.dimensions.map((d) => (
           <div key={d.label} className="flex items-center gap-3">
-            <span className="w-[70px] flex-shrink-0 text-[9px] font-medium tracking-[0.12em] uppercase text-surface-light/45 truncate">
+            <span className="w-[70px] flex-shrink-0 text-[9px] font-medium tracking-[0.12em] uppercase text-surface-light/70 truncate">
               {d.label}
             </span>
             <div className="flex-1 h-[3px] rounded-full bg-surface-light/[0.08] overflow-hidden">
@@ -154,15 +166,15 @@ function SessionCard({ row }: { row: SessionRow }) {
                 style={{ width: `${d.value}%` }}
               />
             </div>
-            <span className="w-6 text-right text-[10px] font-mono tabular-nums text-surface-light/55">
-              {d.value}
+            <span className="w-6 text-right text-[10px] font-mono tabular-nums text-surface-light/80">
+              {Math.round(d.value)}
             </span>
           </div>
         ))}
       </div>
 
       {/* CTA */}
-      <div className="col-start-1 col-span-3 row-start-3 lg:col-start-6 lg:col-span-1 lg:row-start-1 flex lg:justify-end">
+      <div className="col-start-1 col-span-3 row-start-3 lg:col-start-6 lg:col-span-1 lg:row-start-1 flex flex-wrap items-center gap-x-5 gap-y-2 lg:flex-col lg:items-end">
         <Link
           href={cta.href}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-rehevo-amber hover:text-rehevo-amber/80 transition-colors"
@@ -170,6 +182,22 @@ function SessionCard({ row }: { row: SessionRow }) {
           {cta.label}
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
+        {row.statusGroup === "completed" &&
+          (row.hasReport ? (
+            <Link
+              href={`/reports/${row.id}`}
+              className="text-xs text-surface-light/75 hover:text-surface-light transition-colors"
+            >
+              View report
+            </Link>
+          ) : row.scoreNote === "No saved report yet" ? (
+            <Link
+              href={`/rehearsal/${row.id}/review`}
+              className="text-xs text-surface-light/75 hover:text-surface-light transition-colors"
+            >
+              Generate report
+            </Link>
+          ) : null)}
       </div>
     </div>
   );
@@ -218,7 +246,7 @@ export function SessionsClient({ rows, stats }: SessionsClientProps) {
           <h1 className="font-serif text-4xl md:text-6xl leading-[1.05] tracking-tight">
             Your practice, over time.
           </h1>
-          <p className="mt-4 text-sm md:text-base text-surface-light/60 leading-relaxed max-w-[460px]">
+          <p className="mt-4 text-sm md:text-base text-surface-light/75 leading-relaxed max-w-[460px]">
             Every rehearsal is a record of what you practiced, where you
             improved and what still deserves another rep.
           </p>
@@ -229,9 +257,9 @@ export function SessionsClient({ rows, stats }: SessionsClientProps) {
           <div className="w-full max-w-[1440px] mx-auto px-6 md:px-12 lg:px-16 py-8 md:py-12">
             <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-8 xl:gap-10">
               {/* Sessions list */}
-              <div className="min-w-0">
+              <div className="min-w-0" data-tour="sessions-list">
                 <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-                  <p className="text-[10px] font-medium tracking-[0.2em] uppercase text-surface-light/40">
+                  <p className="text-[10px] font-medium tracking-[0.2em] uppercase text-surface-light/65">
                     Recent sessions
                   </p>
                   <div className="flex items-center gap-2" role="tablist" aria-label="Filter sessions">
@@ -245,7 +273,7 @@ export function SessionsClient({ rows, stats }: SessionsClientProps) {
                           "px-3.5 py-1.5 rounded-full text-[10px] font-medium tracking-[0.12em] uppercase transition-colors border",
                           filter === f.key
                             ? "bg-ink-800 text-surface-light border-surface-light/25"
-                            : "text-surface-light/45 border-transparent hover:text-surface-light/75"
+                            : "text-surface-light/70 border-transparent hover:text-surface-light"
                         )}
                       >
                         {f.label}
@@ -261,7 +289,7 @@ export function SessionsClient({ rows, stats }: SessionsClientProps) {
                         ? "No rehearsals yet."
                         : "Nothing in this view."}
                     </p>
-                    <p className="text-sm text-surface-light/50 mb-6">
+                    <p className="text-sm text-surface-light/70 mb-6">
                       {rows.length === 0
                         ? "Your first rep starts on the Prepare page."
                         : "Try a different filter to see more sessions."}
@@ -286,10 +314,10 @@ export function SessionsClient({ rows, stats }: SessionsClientProps) {
               </div>
 
               {/* Practice card */}
-              <aside className="xl:sticky xl:top-24 self-start w-full">
+              <aside className="xl:sticky xl:top-24 self-start w-full" data-tour="sessions-stats">
                 <div className="rounded-lg border border-surface-light/[0.08] bg-ink-900/50 backdrop-blur-sm p-6 md:p-7">
                   <Feather className="w-4 h-4 text-rehevo-amber mb-4" />
-                  <p className="text-[9px] font-medium tracking-[0.22em] uppercase text-surface-light/40 mb-3">
+                  <p className="text-[9px] font-medium tracking-[0.22em] uppercase text-surface-light/65 mb-3">
                     Your practice
                   </p>
                   <h2 className="font-serif text-2xl leading-[1.15] tracking-tight mb-3">
@@ -297,14 +325,14 @@ export function SessionsClient({ rows, stats }: SessionsClientProps) {
                     <br />
                     Real progress.
                   </h2>
-                  <p className="text-[13px] text-surface-light/55 leading-relaxed">
+                  <p className="text-[13px] text-surface-light/75 leading-relaxed">
                     You&apos;ve completed {stats.completed} rehearsal
                     {stats.completed === 1 ? "" : "s"} so far. Each one builds
                     your confidence, clarity and presence.
                   </p>
 
                   <div className="border-t border-surface-light/[0.07] mt-6 pt-5">
-                    <p className="text-[9px] font-medium tracking-[0.22em] uppercase text-surface-light/40 mb-4">
+                    <p className="text-[9px] font-medium tracking-[0.22em] uppercase text-surface-light/65 mb-4">
                       Quick stats
                     </p>
                     <div className="flex flex-col gap-3.5">
@@ -317,20 +345,20 @@ export function SessionsClient({ rows, stats }: SessionsClientProps) {
                         {
                           icon: Target,
                           value: String(stats.moments),
-                          label: "Moments practiced",
+                          label: "Saved report moments",
                         },
                         {
                           icon: TrendingUp,
                           value: stats.avgScore !== null ? `${stats.avgScore}` : "–",
-                          label: "Avg sample estimate",
+                          label: "Avg saved score /100",
                         },
                       ].map(({ icon: Icon, value, label }) => (
                         <div key={label} className="flex items-center gap-3">
-                          <Icon className="w-3.5 h-3.5 text-surface-light/35 flex-shrink-0" />
+                          <Icon className="w-3.5 h-3.5 text-surface-light/60 flex-shrink-0" />
                           <span className="font-mono text-sm text-surface-light/85 tabular-nums w-8">
                             {value}
                           </span>
-                          <span className="text-[11px] text-surface-light/50">
+                          <span className="text-[11px] text-surface-light/75">
                             {label}
                           </span>
                         </div>
@@ -338,8 +366,11 @@ export function SessionsClient({ rows, stats }: SessionsClientProps) {
                     </div>
                   </div>
 
-                  <p className="mt-4 text-[11px] leading-relaxed text-surface-light/45">
-                    Scores on this list are sample estimates from answer length and structure, not a real AI evaluation. Open a reflection for the labelled evaluation.
+                  <p className="mt-4 text-[11px] leading-relaxed text-surface-light/70">
+                    {SCORE_SCALE_NOTE} Scores here come only from saved
+                    reports, so they do not change between visits. Session
+                    times come from start and finish timestamps and may
+                    include idle time.
                   </p>
                   <Link
                     href="/scenarios"

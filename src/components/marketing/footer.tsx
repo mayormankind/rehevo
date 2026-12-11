@@ -41,7 +41,7 @@ function XIcon() {
 
 function Footer() {
   return (
-    <footer className="bg-ink-950 border-t border-foreground/[0.07]">
+    <footer className="bg-ink-950 border-t border-foreground/20">
       <div className="w-full max-w-[1440px] mx-auto px-6 md:px-12 lg:px-16 py-14 md:py-16">
         <div className="grid grid-cols-1 md:grid-cols-[1fr_2fr] gap-12 md:gap-20">
           <div className="flex flex-col gap-4">
@@ -52,7 +52,7 @@ function Footer() {
               height={32}
               className="h-6"
             />
-            <p className="text-sm text-foreground/65 leading-relaxed">
+            <p className="text-sm text-foreground/80 leading-relaxed">
               Practice the moment before it matters.
             </p>
           </div>
@@ -61,12 +61,12 @@ function Footer() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 sm:gap-12">
               {(Object.entries(FOOTER_LINKS) as [string, { label: string; href: string }[]][]).map(([col, links]) => (
                 <div key={col} className="flex flex-col gap-3">
-                  <p className="text-[11px] font-medium tracking-[0.12em] uppercase text-foreground/40 mb-1">{col}</p>
+                  <p className="text-[11px] font-medium tracking-[0.12em] uppercase text-foreground/70 mb-1">{col}</p>
                   {links.map((link) => (
                     <Link
                       key={link.label}
                       href={link.href}
-                      className="text-sm text-foreground/65 hover:text-foreground transition-colors duration-200"
+                      className="text-sm text-foreground/80 hover:text-foreground transition-colors duration-200"
                     >
                       {link.label}
                     </Link>
@@ -81,7 +81,7 @@ function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="About Rehevo"
-                className="w-7 h-7 flex items-center justify-center rounded border border-foreground/15 text-foreground/45 hover:text-foreground hover:border-foreground/35 transition-all duration-200"
+                className="w-7 h-7 flex items-center justify-center rounded border border-foreground/35 text-foreground/75 hover:text-foreground hover:border-foreground/60 transition-all duration-200"
               >
                 <LinkedInIcon />
               </a>
@@ -90,7 +90,7 @@ function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Try the demo"
-                className="w-7 h-7 flex items-center justify-center rounded border border-foreground/15 text-foreground/45 hover:text-foreground hover:border-foreground/35 transition-all duration-200"
+                className="w-7 h-7 flex items-center justify-center rounded border border-foreground/35 text-foreground/75 hover:text-foreground hover:border-foreground/60 transition-all duration-200"
               >
                 <XIcon />
               </a>
@@ -99,17 +99,17 @@ function Footer() {
         </div>
       </div>
 
-      <div className="border-t border-foreground/[0.06]">
+      <div className="border-t border-foreground/20">
         <div className="w-full max-w-[1440px] mx-auto px-6 md:px-12 lg:px-16 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <p className="text-[11px] text-foreground/35">
+          <p className="text-[11px] text-foreground/70">
             © 2026 Rehevo
           </p>
-          <div className="flex items-center gap-0 text-[11px] text-foreground/35">
-            <Link href="/privacy" className="hover:text-foreground/65 transition-colors duration-200">Privacy</Link>
-            <span className="mx-2 text-foreground/20">/</span>
-            <Link href="/terms" className="hover:text-foreground/65 transition-colors duration-200">Terms</Link>
-            <span className="mx-2 text-foreground/20">/</span>
-            <Link href="/cookie-settings" className="hover:text-foreground/65 transition-colors duration-200">Cookie settings</Link>
+          <div className="flex items-center gap-0 text-[11px] text-foreground/70">
+            <Link href="/privacy" className="hover:text-foreground transition-colors duration-200">Privacy</Link>
+            <span className="mx-2 text-foreground/50">/</span>
+            <Link href="/terms" className="hover:text-foreground transition-colors duration-200">Terms</Link>
+            <span className="mx-2 text-foreground/50">/</span>
+            <Link href="/cookie-settings" className="hover:text-foreground transition-colors duration-200">Cookie settings</Link>
           </div>
         </div>
       </div>

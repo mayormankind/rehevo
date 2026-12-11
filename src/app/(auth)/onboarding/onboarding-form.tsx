@@ -71,7 +71,7 @@ export default function OnboardingForm() {
         <div className="w-full max-w-[720px] mx-auto px-6 md:px-12 lg:px-16 py-8 md:py-12 flex flex-col gap-8 flex-1">
           <motion.div
             className="flex flex-col gap-4"
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 1, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
           >
@@ -89,7 +89,7 @@ export default function OnboardingForm() {
 
           <motion.div
             className="flex-1 flex flex-col justify-center"
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 1, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
           >

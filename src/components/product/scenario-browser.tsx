@@ -20,7 +20,7 @@ function ScenarioCard({ scenario }: { scenario: Scenario }) {
         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
       />
       {/* Legibility gradient */}
-      <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/45 to-ink-950/5" />
+      <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/75 to-ink-950/10" />
 
       {/* Content overlay */}
       <div className="absolute inset-x-0 bottom-0 p-5">
@@ -31,10 +31,10 @@ function ScenarioCard({ scenario }: { scenario: Scenario }) {
         <h3 className="font-serif text-xl leading-tight tracking-tight text-surface-light mb-1.5">
           {scenario.title}
         </h3>
-        <p className="text-xs text-surface-light/50 leading-relaxed max-w-[240px] mb-4">
+        <p className="text-xs text-surface-light/75 leading-relaxed max-w-[240px] mb-4">
           {scenario.description}
         </p>
-        <span className="flex items-center gap-1.5 text-[11px] text-surface-light/45">
+        <span className="flex items-center gap-1.5 text-[11px] text-surface-light/70">
           <Clock className="w-3.5 h-3.5" />
           {scenario.duration}
         </span>
@@ -42,7 +42,7 @@ function ScenarioCard({ scenario }: { scenario: Scenario }) {
 
       {/* Arrow cue */}
       <span className="absolute bottom-5 right-5 w-8 h-8 rounded-full border border-surface-light/20 flex items-center justify-center group-hover:border-rehevo-amber/60 group-hover:bg-rehevo-amber/10 transition-colors duration-300">
-        <ArrowRight className="w-3.5 h-3.5 text-surface-light/50 group-hover:text-rehevo-amber transition-colors duration-300" />
+        <ArrowRight className="w-3.5 h-3.5 text-surface-light/75 group-hover:text-rehevo-amber transition-colors duration-300" />
       </span>
     </Link>
   );
@@ -55,7 +55,7 @@ function BrandTile() {
         className="w-5 h-5 text-rehevo-amber/60 mb-5"
         strokeWidth={1.25}
       />
-      <p className="font-serif italic text-lg md:text-xl leading-snug text-surface-light/60 max-w-[200px]">
+      <p className="font-serif italic text-lg md:text-xl leading-snug text-surface-light/80 max-w-[200px]">
         Better conversations build a stronger you.
       </p>
       <span className="h-px w-6 bg-rehevo-amber/70 mt-5" />
@@ -79,27 +79,27 @@ export function ScenarioBrowser({ scenarios }: { scenarios: Scenario[] }) {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5">
         <div className="flex items-center gap-3">
           <span className="h-px w-6 bg-rehevo-amber/80" />
-          <p className="text-[10px] font-medium tracking-[0.22em] uppercase text-surface-light/45">
+          <p className="text-[10px] font-medium tracking-[0.22em] uppercase text-surface-light/70">
             All scenarios
           </p>
         </div>
 
-        <div className="relative sm:w-64">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-surface-light/30 pointer-events-none" />
+        <div data-tour="scenario-search" className="relative sm:w-64">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-surface-light/60 pointer-events-none" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search scenarios..."
             aria-label="Search scenarios"
-            className="w-full h-9 pl-9 pr-4 rounded-full bg-surface-light/[0.04] border border-surface-light/15 text-xs text-surface-light placeholder:text-surface-light/30 outline-none focus:border-rehevo-amber/50 transition-colors"
+            className="w-full h-9 pl-9 pr-4 rounded-full bg-surface-light/[0.04] border border-surface-light/15 text-xs text-surface-light placeholder:text-surface-light/60 outline-none focus:border-rehevo-amber/50 transition-colors"
           />
         </div>
       </div>
 
       {filtered.length === 0 ? (
         <div className="rounded-lg border border-surface-light/10 bg-ink-900/40 p-10 flex flex-col items-center gap-3 text-center">
-          <p className="text-sm text-surface-light/50">
+          <p className="text-sm text-surface-light/75">
             No scenarios match &ldquo;{query}&rdquo;.
           </p>
           <button

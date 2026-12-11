@@ -25,7 +25,7 @@ const FAQS = [
     questions: [
       {
         q: "What happens during a rehearsal?",
-        a: "You speak aloud in a private room. The AI listens, responds, asks follow-up questions, and tests your composure. After the rehearsal, you review moments worth revisiting.",
+        a: "You answer 5 questions in a private room, speaking or typing. It takes about 10-15 minutes. Your microphone is only used if you choose to speak, and no camera is needed. The AI asks follow-up questions based on what you say. If AI is not connected, sample questions and scores are used and labelled demo mode. After the rehearsal, your report is saved and you can review the moments worth revisiting.",
       },
       {
         q: "Can I practice the same scenario multiple times?",
@@ -34,6 +34,31 @@ const FAQS = [
       {
         q: "Is my rehearsal private?",
         a: "Yes. Your sessions are only visible to your account. They are not shared or published, and they are not used to train AI models. Your answers are sent to OpenAI to generate questions and feedback, and transcripts are stored in Supabase until you delete them.",
+      },
+    ],
+  },
+  {
+    category: "Reports, moments and the tour",
+    questions: [
+      {
+        q: "What is a report?",
+        a: "When you finish a rehearsal, Rehevo saves a report with an overall score out of 100, scores for composure, clarity, specificity, reasoning and delivery, and feedback on what to work on next. The scores are saved once, so they stay the same every time you open the report. You can print it or download it as JSON from the report page. If a report was not saved, open the reflection for that rehearsal and use Generate report.",
+      },
+      {
+        q: "What is a moment?",
+        a: "A moment is one question and your answer to it, scored in your saved report. The Moments page lists them weakest first, so the answer that needs the most work is at the top. Open a moment to see your answer and the observation in full, or drill it to try that same moment again.",
+      },
+      {
+        q: "What does drilling a moment do?",
+        a: "The drill asks the same moment again, narrowed toward the area that slipped, and scores your second attempt out of 100 next to the original score from your saved report. The attempt is saved to your account. Your original transcript is never changed.",
+      },
+      {
+        q: "How do I see the tour again?",
+        a: "Use Show tour again on your dashboard, or in Settings under Profile or Preferences. The short tour walks through scenarios, setup, sessions, moments and reports.",
+      },
+      {
+        q: "Can I try Rehevo without an account?",
+        a: "Yes. The demo page shows a sample rehearsal, reflection and report with no account needed. The sample scores are clearly labelled as a sample. Create an account when you want to save your own rehearsals.",
       },
     ],
   },
@@ -73,7 +98,7 @@ export default function HelpPage() {
       <div className="relative z-10 w-full max-w-[720px] mx-auto px-6 md:px-12 lg:px-16 py-24 md:py-32">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 text-xs text-foreground/55 hover:text-foreground transition-colors mb-10"
+          className="inline-flex items-center gap-2 text-xs text-foreground/80 hover:text-foreground transition-colors mb-10"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Rehevo
@@ -85,14 +110,14 @@ export default function HelpPage() {
         <h1 className="font-serif text-4xl md:text-5xl lg:text-[3.25rem] leading-[1.08] tracking-tight text-foreground mb-6">
           How can we help?
         </h1>
-        <p className="text-sm md:text-base text-foreground/55 leading-relaxed mb-12 max-w-md">
+        <p className="text-sm md:text-base text-foreground/80 leading-relaxed mb-12 max-w-md">
           Find answers to common questions about Rehevo, rehearsals, and your account.
         </p>
 
         <div className="flex flex-col gap-12">
           {FAQS.map((category) => (
             <div key={category.category} className="flex flex-col gap-6">
-              <p className="text-[11px] font-medium tracking-[0.22em] uppercase text-foreground/40 flex items-center gap-2">
+              <p className="text-[11px] font-medium tracking-[0.22em] uppercase text-foreground/70 flex items-center gap-2">
                 <Search className="h-3.5 w-3.5 text-rehevo-amber" />
                 {category.category}
               </p>
@@ -100,12 +125,12 @@ export default function HelpPage() {
                  {category.questions.map((item) => (
                   <div
                     key={item.q}
-                    className="py-6 border-b border-foreground/[0.07] last:border-b-0"
+                    className="py-6 border-b border-foreground/20 last:border-b-0"
                   >
                     <h3 className="font-serif text-base md:text-lg text-foreground tracking-tight mb-2">
                       {item.q}
                     </h3>
-                    <p className="text-sm text-foreground/55 leading-relaxed">
+                    <p className="text-sm text-foreground/80 leading-relaxed">
                       {item.a}
                     </p>
                   </div>
@@ -115,8 +140,8 @@ export default function HelpPage() {
           ))}
         </div>
 
-        <div className="mt-16 pt-8 border-t border-foreground/[0.07]">
-          <p className="text-sm text-foreground/60 mb-2">
+        <div className="mt-16 pt-8 border-t border-foreground/20">
+          <p className="text-sm text-foreground/80 mb-2">
             Still need help? Email us at <a href="mailto:rehevolve@gmail.com" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">rehevolve@gmail.com</a>.
           </p>
           <Link href="/contact">

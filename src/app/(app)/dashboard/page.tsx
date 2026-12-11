@@ -11,6 +11,9 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { SCENARIOS, getScenario } from "@/lib/constants/scenarios";
+import { getPersistedReports } from "@/lib/reports/server";
+import type { PersistedReport } from "@/lib/reports/report";
+import { ShowTourButton } from "@/components/product/show-tour-button";
 
 export const metadata: Metadata = {
   title: "Prepare — REHEVO",
@@ -23,7 +26,7 @@ function formatActivityDate(iso: string) {
   });
 }
 
-function sessionDurationMinutes(
+function sessionDurationLabel(
   startedAt: string | null,
   completedAt: string | null
 ) {
@@ -31,7 +34,10 @@ function sessionDurationMinutes(
   const mins = Math.round(
     (new Date(completedAt).getTime() - new Date(startedAt).getTime()) / 60000
   );
-  return mins > 0 ? `${mins} min` : null;
+  if (mins <= 0) return null;
+  // Timestamps may include idle time, so never present a long span as
+  // practice length.
+  return mins > 120 ? "Long session (includes idle time)" : `${mins} min`;
 }
 
 export default async function DashboardPage() {
@@ -63,10 +69,23 @@ export default async function DashboardPage() {
 
   const featured = getScenario(primaryCategory ?? "") ?? SCENARIOS[0];
 
+  // Recent completed sessions link to their saved report when one
+  // exists, and to the reflection (where it can be generated) otherwise.
+  let recentReports = new Map<string, PersistedReport>();
+  try {
+    recentReports = await getPersistedReports(
+      supabase,
+      (recentSessions ?? []).map((s) => s.id),
+      user.id
+    );
+  } catch {
+    recentReports = new Map();
+  }
+
   return (
     <main className="bg-ink-950 text-surface-light antialiased">
       {/* ── Hero ─────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden">
+      <section data-tour="dashboard-hero" className="relative overflow-hidden">
         <div className="absolute inset-0 z-0">
           <Image
             src="/images/hero/enter-the-room.png"
@@ -85,7 +104,7 @@ export default async function DashboardPage() {
             <div className="max-w-xl">
               <div className="flex items-center gap-3 mb-6">
                 <span className="h-1.5 w-1.5 rounded-full bg-rehevo-amber" />
-                <p className="text-xs font-medium tracking-[0.22em] uppercase text-surface-light/60">
+                <p className="text-xs font-medium tracking-[0.22em] uppercase text-surface-light/80">
                   Prepare
                 </p>
               </div>
@@ -94,15 +113,16 @@ export default async function DashboardPage() {
                 <br />
                 preparing for?
               </h1>
-              <p className="mt-5 text-sm md:text-base text-surface-light/60 leading-relaxed max-w-md">
+              <p className="mt-5 text-sm md:text-base text-surface-light/80 leading-relaxed max-w-md">
                 Choose a scenario and set the context. We&apos;ll build your
-                rehearsal room around it.
+                rehearsal room around it. Each rehearsal is 5 questions,
+                about 10-15 minutes, and you can speak or type.
               </p>
             </div>
 
             <div className="hidden lg:block flex-shrink-0 pb-1">
               <div className="w-6 h-px bg-surface-light/30 mb-4" />
-              <p className="font-serif text-sm leading-snug text-surface-light/50 italic max-w-[160px]">
+              <p className="font-serif text-sm leading-snug text-surface-light/75 italic max-w-[160px]">
                 Better conversations build a stronger you.
               </p>
             </div>
@@ -116,10 +136,10 @@ export default async function DashboardPage() {
           {/* Left column */}
           <div className="flex flex-col gap-10 min-w-0">
             {/* Your next rep */}
-            <div>
+            <div data-tour="next-rep">
               <div className="flex items-center gap-3 mb-4">
                 <span className="h-px w-6 bg-rehevo-amber/80" />
-                <p className="text-[10px] font-medium tracking-[0.22em] uppercase text-surface-light/45">
+                <p className="text-[10px] font-medium tracking-[0.22em] uppercase text-surface-light/70">
                   Your next rep
                 </p>
               </div>
@@ -151,7 +171,7 @@ export default async function DashboardPage() {
                         {featured.title}
                       </h2>
                       <div className="flex items-center gap-3 mb-3">
-                        <span className="flex items-center gap-1.5 text-[11px] text-surface-light/50">
+                        <span className="flex items-center gap-1.5 text-[11px] text-surface-light/70">
                           <Clock className="w-3.5 h-3.5" />
                           {featured.duration}
                         </span>
@@ -159,7 +179,7 @@ export default async function DashboardPage() {
                           High Stakes
                         </span>
                       </div>
-                      <p className="text-sm text-surface-light/55 leading-relaxed max-w-md mb-5">
+                      <p className="text-sm text-surface-light/80 leading-relaxed max-w-md mb-5">
                         {featured.longDescription}
                       </p>
                       <span className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-rehevo-amber text-ink-950 text-xs font-medium group-hover:bg-rehevo-amber/90 transition-colors">
@@ -170,7 +190,7 @@ export default async function DashboardPage() {
 
                     {/* Focus column */}
                     <div className="hidden md:flex flex-col justify-center border-l border-surface-light/10 px-7 py-6 flex-shrink-0">
-                      <p className="text-[9px] font-medium tracking-[0.22em] uppercase text-surface-light/35 mb-2">
+                      <p className="text-[9px] font-medium tracking-[0.22em] uppercase text-surface-light/65 mb-2">
                         Your focus
                       </p>
                       <p className="text-sm text-surface-light/80 leading-snug">
@@ -184,17 +204,17 @@ export default async function DashboardPage() {
             </div>
 
             {/* Other scenarios */}
-            <div>
+            <div data-tour="scenario-cards">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
                   <span className="h-px w-6 bg-rehevo-amber/80" />
-                  <p className="text-[10px] font-medium tracking-[0.22em] uppercase text-surface-light/45">
+                  <p className="text-[10px] font-medium tracking-[0.22em] uppercase text-surface-light/70">
                     Other scenarios
                   </p>
                 </div>
                 <Link
                   href="/scenarios"
-                  className="flex items-center gap-1.5 text-[11px] text-surface-light/50 hover:text-rehevo-amber transition-colors"
+                  className="flex items-center gap-1.5 text-[11px] text-surface-light/75 hover:text-rehevo-amber transition-colors"
                 >
                   View all scenarios
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -217,7 +237,7 @@ export default async function DashboardPage() {
                         className="object-cover object-center group-hover:scale-[1.03] transition-transform duration-500"
                         sizes="(max-width: 768px) 220px, 20vw"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-ink-950/60 to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/75 to-ink-950/10" />
                     </div>
                     <div className="p-4">
                       <p className="text-[9px] font-medium tracking-[0.18em] uppercase text-rehevo-amber mb-1.5">
@@ -226,15 +246,15 @@ export default async function DashboardPage() {
                       <h3 className="font-serif text-base leading-snug tracking-tight mb-1">
                         {scenario.title}
                       </h3>
-                      <p className="text-[11px] text-surface-light/45 leading-relaxed line-clamp-2 mb-4">
+                      <p className="text-[11px] text-surface-light/75 leading-relaxed line-clamp-2 mb-4">
                         {scenario.description}
                       </p>
                       <div className="flex items-center justify-between">
-                        <span className="flex items-center gap-1.5 text-[11px] text-surface-light/40">
+                        <span className="flex items-center gap-1.5 text-[11px] text-surface-light/70">
                           <Clock className="w-3 h-3" />
                           {scenario.duration}
                         </span>
-                        <ArrowRight className="w-3.5 h-3.5 text-surface-light/30 group-hover:text-rehevo-amber transition-colors" />
+                        <ArrowRight className="w-3.5 h-3.5 text-surface-light/65 group-hover:text-rehevo-amber transition-colors" />
                       </div>
                     </div>
                   </Link>
@@ -245,18 +265,48 @@ export default async function DashboardPage() {
 
           {/* Right column */}
           <aside className="flex flex-col gap-8 min-w-0">
+            {/* Getting started */}
+            <div
+              data-tour="getting-started"
+              className="rounded-lg border border-surface-light/15 bg-ink-900/50 p-5"
+            >
+              <p className="text-[10px] font-medium tracking-[0.22em] uppercase text-rehevo-amber mb-3">
+                Getting started
+              </p>
+              <p className="text-sm leading-relaxed text-surface-light/85">
+                Pick a scenario, answer 5 questions by speaking or typing,
+                then read your saved report and drill the moment that needs
+                work. It takes about 10-15 minutes.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2.5">
+                <ShowTourButton onDashboard label="Show tour again" />
+                <Link
+                  href="/demo"
+                  className="inline-flex items-center justify-center rounded-full border border-surface-light/30 px-5 py-2.5 text-sm font-medium text-surface-light hover:border-rehevo-amber hover:text-rehevo-amber transition-colors"
+                >
+                  See the sample
+                </Link>
+                <Link
+                  href="/help"
+                  className="inline-flex items-center justify-center rounded-full border border-surface-light/30 px-5 py-2.5 text-sm font-medium text-surface-light hover:border-rehevo-amber hover:text-rehevo-amber transition-colors"
+                >
+                  Help
+                </Link>
+              </div>
+            </div>
+
             {/* Recent activity */}
             <div>
               <div className="flex items-center gap-3 mb-4">
                 <span className="h-px w-6 bg-rehevo-amber/80" />
-                <p className="text-[10px] font-medium tracking-[0.22em] uppercase text-surface-light/45">
+                <p className="text-[10px] font-medium tracking-[0.22em] uppercase text-surface-light/70">
                   Recent activity
                 </p>
               </div>
 
               {!recentSessions || recentSessions.length === 0 ? (
                 <div className="rounded-lg border border-surface-light/10 bg-ink-900/40 p-5">
-                  <p className="text-sm text-surface-light/50 leading-relaxed">
+                  <p className="text-sm text-surface-light/75 leading-relaxed">
                     No rehearsals yet. Your recent sessions will appear here.
                   </p>
                 </div>
@@ -270,10 +320,15 @@ export default async function DashboardPage() {
                       (scenario as { title?: string } | null)?.title ??
                       session.scenario_id;
                     const isComplete = session.status === "completed";
+                    const hasReport = recentReports.has(session.id);
                     const meta = [
-                      isComplete ? "Completed" : "In progress",
+                      isComplete
+                        ? hasReport
+                          ? "Completed · Report saved"
+                          : "Completed · Reflection"
+                        : "In progress",
                       formatActivityDate(session.created_at),
-                      sessionDurationMinutes(
+                      sessionDurationLabel(
                         session.started_at,
                         session.completed_at
                       ),
@@ -286,14 +341,16 @@ export default async function DashboardPage() {
                         key={session.id}
                         href={
                           isComplete
-                            ? `/reports/${session.id}`
+                            ? hasReport
+                              ? `/reports/${session.id}`
+                              : `/rehearsal/${session.id}/review`
                             : `/rehearsal/${session.id}`
                         }
                         className="group flex items-center gap-3.5 px-5 py-4 hover:bg-surface-light/[0.03] transition-colors"
                       >
                         <span className="w-8 h-8 rounded-md border border-surface-light/10 flex items-center justify-center flex-shrink-0">
                           {isComplete ? (
-                            <FileCheck2 className="w-3.5 h-3.5 text-surface-light/50" />
+                            <FileCheck2 className="w-3.5 h-3.5 text-surface-light/75" />
                           ) : (
                             <RotateCcw className="w-3.5 h-3.5 text-rehevo-amber/80" />
                           )}
@@ -302,11 +359,11 @@ export default async function DashboardPage() {
                           <span className="block text-sm text-surface-light/85 truncate">
                             {title}
                           </span>
-                          <span className="block text-[11px] text-surface-light/40 mt-0.5">
+                          <span className="block text-[11px] text-surface-light/70 mt-0.5">
                             {meta}
                           </span>
                         </span>
-                        <ChevronRight className="w-4 h-4 text-surface-light/25 group-hover:text-surface-light/60 transition-colors flex-shrink-0" />
+                        <ChevronRight className="w-4 h-4 text-surface-light/60 group-hover:text-surface-light transition-colors flex-shrink-0" />
                       </Link>
                     );
                   })}
@@ -333,13 +390,22 @@ export default async function DashboardPage() {
                   <br />
                   Big progress.
                 </h3>
-                <Link
-                  href="/sessions"
-                  className="flex items-center gap-1.5 text-xs text-surface-light/60 hover:text-rehevo-amber transition-colors"
-                >
-                  View your progress
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
+                <div className="flex flex-col gap-2.5">
+                  {[
+                    { href: "/sessions", label: "Sessions" },
+                    { href: "/reports", label: "Reports" },
+                    { href: "/moments", label: "Moments" },
+                  ].map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="flex items-center gap-1.5 text-xs text-surface-light/85 hover:text-rehevo-amber transition-colors"
+                    >
+                      {item.label}
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  ))}
+                </div>
               </div>
             </div>
           </aside>

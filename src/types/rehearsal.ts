@@ -39,3 +39,28 @@ export interface RehearsalSetup {
   goal: string;
   difficulty: number;
 }
+
+// Saved report shapes live with the pure report helpers; re-exported
+// here so rehearsal-facing code has one import site.
+export type {
+  PersistedReport,
+  ReportDimension,
+  ReportMoment,
+  ReportRow,
+} from "@/lib/reports/report";
+
+/** A saved drill attempt (drill_attempts row, snake_case as stored). */
+export interface DrillAttempt {
+  id: string;
+  session_id: string;
+  user_id: string;
+  moment_turn_number: number;
+  prompt: string;
+  response: string;
+  score: number;
+  dimensions: { label: string; value: number }[];
+  observation: string;
+  dimension: string;
+  ai_mode: "live" | "mock";
+  created_at: string;
+}

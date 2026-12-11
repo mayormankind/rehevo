@@ -14,6 +14,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { createClient } from "@/lib/supabase/client";
+import { OnboardingTour } from "@/components/rehevo/onboarding-tour";
 import { Menu, X, ChevronDown, LogOut, Settings } from "lucide-react";
 
 async function signOut() {
@@ -22,18 +23,21 @@ async function signOut() {
   window.location.href = "/login";
 }
 
+// Reports stay out of the top nav: they are reached from Sessions, a
+// reflection or the dashboard, and five items already fill the bar.
 const NAV_ITEMS = [
-  { href: "/dashboard", label: "Prepare" },
-  { href: "/sessions", label: "Sessions" },
-  { href: "/scenarios", label: "Scenarios" },
-  { href: "/settings", label: "Account" },
+  { href: "/dashboard", label: "Prepare", tour: "nav-prepare" },
+  { href: "/scenarios", label: "Scenarios", tour: "nav-scenarios" },
+  { href: "/sessions", label: "Sessions", tour: "nav-sessions" },
+  { href: "/moments", label: "Moments", tour: "nav-moments" },
+  { href: "/settings", label: "Account", tour: "nav-account" },
 ];
 
 function AppNav() {
   const pathname = usePathname();
 
   return (
-    <nav className="hidden md:flex absolute left-1/2 -translate-x-1/2 items-center gap-8">
+    <nav className="hidden md:flex absolute left-1/2 -translate-x-1/2 items-center gap-5 lg:gap-8">
       {NAV_ITEMS.map((item) => {
         const isActive =
           pathname === item.href || pathname.startsWith(item.href + "/");
@@ -41,6 +45,7 @@ function AppNav() {
           <Link
             key={item.href}
             href={item.href}
+            data-tour={item.tour}
             className={cn(
               "relative py-1.5 text-xs tracking-wide transition-colors duration-200",
               isActive
@@ -137,6 +142,7 @@ function MobileNav({ displayName }: { displayName: string }) {
               <Link
                 key={item.href}
                 href={item.href}
+                data-tour={item.tour}
                 onClick={() => setOpen(false)}
                 className={cn(
                   "px-4 py-3 text-sm tracking-wide transition-colors duration-200 rounded-lg flex items-center gap-3",
@@ -226,6 +232,7 @@ function AppShellInner({
 
   return (
     <div className="min-h-screen flex flex-col bg-ink-950 text-surface-light antialiased">
+      <OnboardingTour />
       {!hide && <AppShellHeader displayName={displayName} />}
       <main className="flex-1 flex flex-col">{children}</main>
       {!hide && <AppShellFooter />}

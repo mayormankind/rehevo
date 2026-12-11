@@ -25,6 +25,23 @@ export default async function SettingsPage() {
     .eq("id", user.id)
     .single();
 
+  // Saved default difficulty, read separately so a missing column (the
+  // migration may not be applied yet) falls back to Challenging.
+  let defaultDifficulty = 3;
+  try {
+    const { data: difficultyProfile, error } = await supabase
+      .from("profiles")
+      .select("default_difficulty")
+      .eq("id", user.id)
+      .single();
+    const saved = difficultyProfile?.default_difficulty;
+    if (!error && typeof saved === "number" && saved >= 1 && saved <= 5) {
+      defaultDifficulty = Math.round(saved);
+    }
+  } catch {
+    defaultDifficulty = 3;
+  }
+
   const { count: sessionCount } = await supabase
     .from("rehearsal_sessions")
     .select("id", { count: "exact", head: true })
@@ -60,7 +77,7 @@ export default async function SettingsPage() {
           <h1 className="font-serif text-4xl md:text-5xl leading-[1.08] tracking-tight">
             Your profile
           </h1>
-          <p className="mt-3 text-sm text-surface-light/50 leading-relaxed max-w-xs">
+          <p className="mt-3 text-sm text-surface-light/75 leading-relaxed max-w-xs">
             Manage your personal information, preferences, and practice
             settings.
           </p>
@@ -73,6 +90,8 @@ export default async function SettingsPage() {
           joinedDate={joinedDate}
           initials={initials}
           sessionCount={sessionCount ?? 0}
+          userId={user.id}
+          defaultDifficulty={defaultDifficulty}
         />
       </div>
     </main>

@@ -8,29 +8,58 @@ import { createClient } from "@/lib/supabase/client";
 
 interface SetupFormProps {
   scenarioId: string;
+  /** Saved default from Settings, 1-5. Falls back to 3. */
+  initialDifficulty?: number;
 }
 
 const INTENSITY_STOPS = [
-  { value: 1, label: "Calm" },
-  { value: 2, label: "Focused" },
-  { value: 3, label: "Challenging" },
-  { value: 4, label: "Pressured" },
-  { value: 5, label: "Intense" },
+  {
+    value: 1,
+    label: "Supportive",
+    description: "Gentle questions and plenty of room to think.",
+  },
+  {
+    value: 2,
+    label: "Steady",
+    description: "Fair questions, with mild follow-ups.",
+  },
+  {
+    value: 3,
+    label: "Challenging",
+    description: "Direct questions that press on weak points.",
+  },
+  {
+    value: 4,
+    label: "Pressured",
+    description: "Hard follow-ups and little room to dodge.",
+  },
+  {
+    value: 5,
+    label: "Hostile",
+    description: "The toughest room: sceptical, blunt and relentless.",
+  },
 ];
 
 const inputClass =
-  "w-full px-4 py-3.5 rounded-md bg-ink-900/60 border border-surface-light/15 text-sm text-surface-light placeholder:text-surface-light/30 outline-none focus:border-rehevo-amber/50 transition-colors duration-200 resize-none";
+  "w-full px-4 py-3.5 rounded-md bg-ink-900/60 border border-surface-light/15 text-sm text-surface-light placeholder:text-surface-light/55 outline-none focus:border-rehevo-amber/50 transition-colors duration-200 resize-none";
 
-export default function SetupForm({ scenarioId }: SetupFormProps) {
+export default function SetupForm({
+  scenarioId,
+  initialDifficulty = 3,
+}: SetupFormProps) {
   const router = useRouter();
   const [context, setContext] = useState("");
   const [goal, setGoal] = useState("");
-  const [difficulty, setDifficulty] = useState(3);
+  const [difficulty, setDifficulty] = useState(
+    Math.min(5, Math.max(1, Math.round(initialDifficulty) || 3))
+  );
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setError(null);
 
     const supabase = createClient();
     const {
@@ -57,6 +86,9 @@ export default function SetupForm({ scenarioId }: SetupFormProps) {
 
     if (error || !session) {
       setLoading(false);
+      setError(
+        "Your rehearsal could not be set up right now. Please try again."
+      );
       return;
     }
 
@@ -71,11 +103,12 @@ export default function SetupForm({ scenarioId }: SetupFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-7 flex-1">
+      <div data-tour="setup-context" className="flex flex-col gap-7">
       {/* Context */}
       <div className="flex flex-col gap-2">
         <label
           htmlFor="context"
-          className="text-[10px] font-medium tracking-[0.18em] uppercase text-surface-light/50"
+          className="text-[10px] font-medium tracking-[0.18em] uppercase text-surface-light/75"
         >
           What&apos;s happening?
         </label>
@@ -94,11 +127,11 @@ export default function SetupForm({ scenarioId }: SetupFormProps) {
         <div className="flex items-baseline justify-between">
           <label
             htmlFor="goal"
-            className="text-[10px] font-medium tracking-[0.18em] uppercase text-surface-light/50"
+            className="text-[10px] font-medium tracking-[0.18em] uppercase text-surface-light/75"
           >
             What do you want to accomplish?
           </label>
-          <span className="text-[10px] text-surface-light/30">(Optional)</span>
+          <span className="text-[10px] text-surface-light/65">(Optional)</span>
         </div>
         <textarea
           id="goal"
@@ -110,11 +143,13 @@ export default function SetupForm({ scenarioId }: SetupFormProps) {
         />
       </div>
 
+      </div>
+
       {/* Intensity */}
-      <div className="flex flex-col gap-3">
+      <div data-tour="setup-intensity" className="flex flex-col gap-3">
         <p
           id="intensity-label"
-          className="text-[10px] font-medium tracking-[0.18em] uppercase text-surface-light/50"
+          className="text-[10px] font-medium tracking-[0.18em] uppercase text-surface-light/75"
         >
           Intensity
         </p>
@@ -143,7 +178,7 @@ export default function SetupForm({ scenarioId }: SetupFormProps) {
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  aria-label={stop.label}
+                  aria-label={`${stop.label}: ${stop.description}`}
                   onClick={() => setDifficulty(stop.value)}
                   className="flex-1 flex flex-col items-center gap-2.5 group"
                 >
@@ -160,7 +195,7 @@ export default function SetupForm({ scenarioId }: SetupFormProps) {
                     className={`text-[9px] sm:text-[10px] tracking-wide transition-colors duration-200 ${
                       selected
                         ? "text-surface-light"
-                        : "text-surface-light/40 group-hover:text-surface-light/60"
+                        : "text-surface-light/70 group-hover:text-surface-light"
                     }`}
                   >
                     {stop.label}
@@ -170,27 +205,41 @@ export default function SetupForm({ scenarioId }: SetupFormProps) {
             })}
           </div>
         </div>
+        <p className="text-sm leading-relaxed text-surface-light/80" aria-live="polite">
+          <span className="font-medium text-surface-light">
+            {INTENSITY_STOPS[difficulty - 1].label}.
+          </span>{" "}
+          {INTENSITY_STOPS[difficulty - 1].description} You can change this
+          for every rehearsal; your saved default is in Settings.
+        </p>
       </div>
 
       {/* Privacy note */}
       <div className="flex items-center gap-2.5">
         <Settings className="w-3.5 h-3.5 text-rehevo-amber flex-shrink-0" />
-        <p className="text-[11px] text-surface-light/40">
+        <p className="text-[11px] text-surface-light/70">
           Your context stays private to this rehearsal.
         </p>
       </div>
+
+      {error && (
+        <p role="alert" className="text-sm text-red-300">
+          {error}
+        </p>
+      )}
 
       {/* Actions */}
       <div className="mt-auto pt-5 border-t border-surface-light/10 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-4">
         <Link
           href="/scenarios"
-          className="flex items-center justify-center sm:justify-start gap-2 text-xs text-surface-light/50 hover:text-surface-light/80 transition-colors"
+          className="flex items-center justify-center sm:justify-start gap-2 text-xs text-surface-light/75 hover:text-surface-light transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Back to scenarios
         </Link>
         <button
           type="submit"
+          data-tour="enter-room"
           disabled={loading}
           className="flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-rehevo-amber text-ink-950 text-sm font-medium hover:bg-rehevo-amber/90 transition-colors disabled:opacity-60 disabled:pointer-events-none"
         >

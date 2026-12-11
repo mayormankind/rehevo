@@ -1,6 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { buildRealtimeInstructions } from "@/lib/ai/openai-engine";
 import { aiModeFields, logAiFallback } from "@/lib/ai/ai-mode";
+import {
+  checkAiRateLimit,
+  rateLimitResponse,
+} from "@/lib/ai/rate-limit-server";
 
 const REALTIME_MODEL = "gpt-realtime";
 // Marin is OpenAI's calm, professional GA voice — fits the counterpart persona
@@ -39,6 +43,11 @@ export async function POST(request: Request) {
   if (!session) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
+
+  // Per-user limit (10/hour): each mint can become a full voice session,
+  // so this bucket is the tightest of the AI limits.
+  const rateLimit = await checkAiRateLimit(data.claims.sub, "realtime");
+  if (!rateLimit.allowed) return rateLimitResponse(rateLimit);
 
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
