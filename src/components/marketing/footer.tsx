@@ -3,6 +3,8 @@ import Link from "next/link";
 
 const FOOTER_LINKS = {
   PRODUCT: [
+    { label: "Try the demo", href: "/demo" },
+    { label: "Pricing", href: "/pricing" },
     { label: "How it works", href: "/how-it-works" },
     { label: "Scenarios", href: "/scenarios" },
   ],
@@ -75,19 +77,19 @@ function Footer() {
 
             <div className="flex items-center gap-3 md:justify-end">
               <a
-                href="https://linkedin.com"
+                href="/about"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="LinkedIn"
+                aria-label="About Rehevo"
                 className="w-7 h-7 flex items-center justify-center rounded border border-foreground/15 text-foreground/45 hover:text-foreground hover:border-foreground/35 transition-all duration-200"
               >
                 <LinkedInIcon />
               </a>
               <a
-                href="https://x.com"
+                href="/demo"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="X (Twitter)"
+                aria-label="Try the demo"
                 className="w-7 h-7 flex items-center justify-center rounded border border-foreground/15 text-foreground/45 hover:text-foreground hover:border-foreground/35 transition-all duration-200"
               >
                 <XIcon />

@@ -16,7 +16,7 @@ const FAQS = [
       },
       {
         q: "How do I start rehearsing?",
-        a: "Create an account, choose a scenario that matches your moment, and step into the rehearsal room. The AI will respond in real time and challenge you like a real conversation would.",
+        a: "See the sample first on the demo page, with no account needed. Then create an account, choose a scenario, and step into the rehearsal room. The AI asks follow-up questions like a real conversation would. If AI is not connected, sample mode is labelled clearly.",
       },
     ],
   },
@@ -33,7 +33,7 @@ const FAQS = [
       },
       {
         q: "Is my rehearsal private?",
-        a: "Absolutely. Rehevo is private by design. Your sessions are not shared, not published, and not used for anything other than improving your experience.",
+        a: "Yes. Your sessions are only visible to your account. They are not shared or published, and they are not used to train AI models. Your answers are sent to OpenAI to generate questions and feedback, and transcripts are stored in Supabase until you delete them.",
       },
     ],
   },
@@ -42,11 +42,15 @@ const FAQS = [
     questions: [
       {
         q: "Do I need to create an account?",
-        a: "Yes, an account is required to save your progress and access personalized rehearsal sessions. You can sign up with your email or continue with Google.",
+        a: "No account is needed to see the sample rehearsal on the demo page. An account is required to save your own rehearsals. You can sign up with email and password, or continue with Google. Rehevo is in early access and there is no paid plan live today.",
+      },
+      {
+        q: "What does Rehevo cost?",
+        a: "Rehevo is in early access. There is no paid plan live today, and no card is asked for to try the sample or create an account. If pricing is introduced later, it will be stated plainly on the pricing page before anyone is charged.",
       },
       {
         q: "How do I delete my account and data?",
-        a: "You can delete your account and all associated data at any time from the settings page. This action is irreversible.",
+        a: "Go to Settings, then Privacy and Security. You can download your data as JSON first, then permanently delete your account, sessions, and transcripts by typing DELETE MY ACCOUNT. This action is irreversible.",
       },
     ],
   },
@@ -113,7 +117,7 @@ export default function HelpPage() {
 
         <div className="mt-16 pt-8 border-t border-foreground/[0.07]">
           <p className="text-sm text-foreground/60 mb-2">
-            Still need help?
+            Still need help? Email us at <a href="mailto:rehevolve@gmail.com" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">rehevolve@gmail.com</a>.
           </p>
           <Link href="/contact">
             <button

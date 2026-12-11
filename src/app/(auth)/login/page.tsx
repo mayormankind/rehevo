@@ -79,7 +79,7 @@ export default function LoginPage() {
             <h1 className="font-serif text-3xl md:text-4xl lg:text-5xl text-foreground leading-[1.08] tracking-tight">
               Welcome back.
             </h1>
-            <p className="text-sm md:text-base text-foreground/55 leading-relaxed max-w-md">
+            <p className="text-sm md:text-base text-surface-light/75 leading-relaxed max-w-md">
               Sign in to continue your rehearsal.
             </p>
           </motion.div>
@@ -95,11 +95,11 @@ export default function LoginPage() {
                 <p className="text-sm text-error">{error}</p>
               )}
               <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-medium tracking-wide text-foreground/55 uppercase">
+                <label className="text-[11px] font-medium tracking-wide text-surface-light/75 uppercase">
                   Email address
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[15px] w-[15px] text-foreground/35 pointer-events-none" />
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[15px] w-[15px] text-surface-light/60 pointer-events-none" />
                   <input
                     type="email"
                     placeholder="you@example.com"
@@ -109,7 +109,7 @@ export default function LoginPage() {
                     className="
                       w-full h-[46px] pl-10 pr-4
                       bg-ink-800/50 border border-foreground/12
-                      text-sm text-foreground placeholder:text-foreground/25
+                      text-sm text-foreground placeholder:text-surface-light/50
                       outline-none
                       focus:border-rehevo-amber/40 focus:ring-1 focus:ring-rehevo-amber/15
                       transition-all duration-200
@@ -120,19 +120,19 @@ export default function LoginPage() {
               </div>
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-medium tracking-wide text-foreground/55 uppercase">
+                  <label className="text-[11px] font-medium tracking-wide text-surface-light/75 uppercase">
                     Password
                   </label>
                   <button
                     type="button"
                     onClick={() => router.push("/forgot-password")}
-                    className="text-[11px] text-foreground/40 hover:text-rehevo-amber transition-colors cursor-pointer"
+                    className="text-[11px] text-surface-light/70 hover:text-rehevo-amber transition-colors cursor-pointer"
                   >
                     Forgot password?
                   </button>
                 </div>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[15px] w-[15px] text-foreground/35 pointer-events-none" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[15px] w-[15px] text-surface-light/60 pointer-events-none" />
                   <input
                     type={showPw ? "text" : "password"}
                     placeholder="Enter your password"
@@ -142,7 +142,7 @@ export default function LoginPage() {
                     className="
                       w-full h-[46px] pl-10 pr-10
                       bg-ink-800/50 border border-foreground/12
-                      text-sm text-foreground placeholder:text-foreground/25
+                      text-sm text-foreground placeholder:text-surface-light/50
                       outline-none
                       focus:border-rehevo-amber/40 focus:ring-1 focus:ring-rehevo-amber/15
                       transition-all duration-200
@@ -153,7 +153,7 @@ export default function LoginPage() {
                     type="button"
                     aria-label={showPw ? "Hide password" : "Show password"}
                     onClick={() => setShowPw((p) => !p)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-foreground/35 hover:text-foreground/65 transition-colors"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-surface-light/60 hover:text-foreground/65 transition-colors"
                   >
                     {showPw ? <EyeOff className="h-[15px] w-[15px]" /> : <Eye className="h-[15px] w-[15px]" />}
                   </button>
@@ -170,7 +170,7 @@ export default function LoginPage() {
               <GoogleAuthButton />
             </div>
 
-            <p className="text-[11px] text-foreground/35">
+            <p className="text-[11px] text-surface-light/60">
               Don&apos;t have an account?{" "}
               <button
                 onClick={() => router.push("/signup")}

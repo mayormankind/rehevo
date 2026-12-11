@@ -55,7 +55,7 @@ export default function TermsPage() {
           Terms of Service
         </h1>
         <p className="text-sm text-foreground/50 leading-relaxed mb-12">
-          Last updated: September 2026
+          Last updated: December 2026
         </p>
 
         <div className="flex flex-col gap-10">
@@ -73,10 +73,7 @@ export default function TermsPage() {
 
         <div className="mt-16 pt-8 border-t border-foreground/[0.07]">
           <p className="text-xs text-foreground/40">
-            Questions about these terms? Contact us at{" "}
-            <a href="mailto:legal@rehevo.com" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">
-              legal@rehevo.com
-            </a>
+            Questions about these terms? Email us at <a href="mailto:rehevolve@gmail.com" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">rehevolve@gmail.com</a>, or start with the <Link href="/help" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">Help page</Link>.
           </p>
         </div>
       </div>

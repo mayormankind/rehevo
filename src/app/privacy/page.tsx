@@ -5,23 +5,23 @@ import { ArrowLeft } from "lucide-react";
 const SECTIONS = [
   {
     title: "Information we collect",
-    body: "Rehevo collects only the information necessary to provide and improve the rehearsal experience. This includes account details (name, email), rehearsal session data (audio, transcripts, performance signals), and usage information. We do not sell your data.",
+    body: "Rehevo stores your account details (name and email), your profile focus, and your rehearsal sessions and transcripts in Supabase. If you rehearse by voice, your speech is sent to OpenAI for transcription and responses. Rehevo does not store a voice recording in its database. We do not sell your data.",
   },
   {
     title: "How we use your information",
-    body: "Your data is used to power rehearsal sessions, generate performance reports, and improve the underlying AI models. All processing happens with your privacy as the default. You can delete your account and all associated data at any time.",
+    body: "Your data is used to run your rehearsal, generate questions and feedback, and show your reflection afterwards. Your sessions are not shared or published, and they are not used to train AI models. When AI is not connected, Rehevo labels sample questions and estimated scores as demo mode instead of presenting them as a real AI evaluation.",
   },
   {
     title: "Data storage and security",
-    body: "All data is encrypted in transit and at rest. Sessions are stored in secure, access-controlled environments. We retain rehearsal data only as long as your account is active unless you choose to delete it sooner.",
+    body: "Sessions and transcripts are stored in Supabase with row level security, so your account can only read its own sessions. Data is sent over encrypted connections. We keep rehearsal data until you delete it or delete your account.",
   },
   {
     title: "Your rights",
-    body: "You have the right to access, correct, export, and delete your personal data. You may also object to certain processing activities. To exercise these rights, contact us through the settings page or at privacy@rehevo.com.",
+    body: "You can download your profile, sessions, and transcripts as JSON from Settings, in Privacy and Security. You can also permanently delete your account and associated data from the same place. Deletion cannot be undone, so download a copy first if you want one.",
   },
   {
     title: "Third-party services",
-    body: "Rehevo uses trusted third-party providers for hosting, analytics, and AI processing. These providers are contractually bound to protect your data and may only process it in accordance with our instructions.",
+    body: "Rehevo uses Supabase for accounts and storage, OpenAI for AI questions, voice, transcription, and feedback, and Vercel for hosting. Those providers process data only to provide the service.",
   },
 ];
 
@@ -55,7 +55,7 @@ export default function PrivacyPage() {
           Privacy Policy
         </h1>
         <p className="text-sm text-foreground/50 leading-relaxed mb-12">
-          Last updated: September 2026
+          Last updated: December 2026
         </p>
 
         <div className="flex flex-col gap-10">
@@ -73,10 +73,11 @@ export default function PrivacyPage() {
 
         <div className="mt-16 pt-8 border-t border-foreground/[0.07]">
           <p className="text-xs text-foreground/40">
-            Questions about your privacy? Contact us at{" "}
-            <a href="mailto:privacy@rehevo.com" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">
-              privacy@rehevo.com
-            </a>
+            Questions about your privacy? Email us at <a href="mailto:rehevolve@gmail.com" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">rehevolve@gmail.com</a>, start with the{" "}
+            <Link href="/help" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">
+              Help page
+            </Link>
+            , or export and delete your data yourself in Settings.
           </p>
         </div>
       </div>

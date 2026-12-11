@@ -322,7 +322,7 @@ export function SessionsClient({ rows, stats }: SessionsClientProps) {
                         {
                           icon: TrendingUp,
                           value: stats.avgScore !== null ? `${stats.avgScore}` : "–",
-                          label: "Avg score",
+                          label: "Avg sample estimate",
                         },
                       ].map(({ icon: Icon, value, label }) => (
                         <div key={label} className="flex items-center gap-3">
@@ -338,6 +338,9 @@ export function SessionsClient({ rows, stats }: SessionsClientProps) {
                     </div>
                   </div>
 
+                  <p className="mt-4 text-[11px] leading-relaxed text-surface-light/45">
+                    Scores on this list are sample estimates from answer length and structure, not a real AI evaluation. Open a reflection for the labelled evaluation.
+                  </p>
                   <Link
                     href="/scenarios"
                     className="mt-7 flex items-center justify-center gap-2 w-full py-3.5 rounded-full bg-rehevo-amber text-ink-950 text-sm font-medium hover:bg-rehevo-amber/90 transition-colors"

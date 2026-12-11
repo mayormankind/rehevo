@@ -5,11 +5,11 @@ import { ArrowLeft } from "lucide-react";
 const SECTIONS = [
   {
     title: "What are cookies",
-    body: "Cookies are small text files placed on your device when you visit Rehevo. They help us understand usage patterns, remember preferences, and improve your experience.",
+    body: "Cookies are small text files placed on your device when you visit Rehevo. Rehevo uses them mainly to keep you signed in securely.",
   },
   {
     title: "How we use cookies",
-    body: "Rehevo uses essential cookies for authentication and security, functional cookies for preferences, and analytics cookies to understand how the platform is used. We do not use cookies for advertising tracking.",
+    body: "Rehevo uses essential cookies for authentication and security. We do not use cookies for advertising tracking.",
   },
   {
     title: "Managing cookies",
@@ -69,10 +69,7 @@ export default function CookieSettingsPage() {
 
         <div className="mt-16 pt-8 border-t border-foreground/[0.07]">
           <p className="text-xs text-foreground/40">
-            Questions about cookies? Contact us at{" "}
-            <a href="mailto:privacy@rehevo.com" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">
-              privacy@rehevo.com
-            </a>
+            Questions about cookies? Email us at <a href="mailto:rehevolve@gmail.com" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">rehevolve@gmail.com</a>, or start with the <Link href="/help" className="text-rehevo-amber hover:text-rehevo-amber/80 transition-colors">Help page</Link>.
           </p>
         </div>
       </div>

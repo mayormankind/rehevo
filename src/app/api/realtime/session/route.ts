@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { buildRealtimeInstructions } from "@/lib/ai/openai-engine";
+import { aiModeFields, logAiFallback } from "@/lib/ai/ai-mode";
 
 const REALTIME_MODEL = "gpt-realtime";
 // Marin is OpenAI's calm, professional GA voice — fits the counterpart persona
@@ -41,7 +42,14 @@ export async function POST(request: Request) {
 
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
-    return Response.json({ error: "Realtime unavailable" }, { status: 503 });
+    logAiFallback("realtime", "missing_key");
+    return Response.json(
+      {
+        error: "Live voice is not connected right now. You can continue by typing, with sample questions clearly labelled.",
+        ...aiModeFields("mock"),
+      },
+      { status: 503 }
+    );
   }
 
   const instructions = buildRealtimeInstructions({
@@ -87,8 +95,12 @@ export async function POST(request: Request) {
   });
 
   if (!res.ok) {
+    logAiFallback("realtime", "openai_error");
     return Response.json(
-      { error: "Realtime session failed" },
+      {
+        error: "Live voice could not start right now. You can continue by typing, with sample questions clearly labelled if AI is unavailable.",
+        ...aiModeFields("mock"),
+      },
       { status: 502 }
     );
   }
@@ -101,5 +113,5 @@ export async function POST(request: Request) {
     );
   }
 
-  return Response.json({ clientSecret: payload.value });
+  return Response.json({ clientSecret: payload.value, ...aiModeFields("live") });
 }

@@ -13,8 +13,11 @@ function NavLinks({ inSheet = false }: { inSheet?: boolean }) {
       <Link href="/scenarios" className={baseClass}>
         Scenarios
       </Link>
-      <Link href="/how-it-works" className={baseClass}>
-        Why Rehevo
+      <Link href="/demo" className={baseClass}>
+        Try the demo
+      </Link>
+      <Link href="/pricing" className={baseClass}>
+        Pricing
       </Link>
     </>
   );

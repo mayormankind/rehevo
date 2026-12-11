@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { getAIPrompt } from "@/lib/ai/openai-engine";
+import { getAIPromptWithMode } from "@/lib/ai/openai-engine";
 import type { TurnMessage } from "@/lib/ai/openai-engine";
 
 export async function POST(request: Request) {
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
 
   const isFirstQuestion = !turns.some((t) => t.role === "ai");
 
-  const prompt = await getAIPrompt(
+  const result = await getAIPromptWithMode(
     session.scenario_id,
     session.context ?? null,
     session.goal ?? null,
@@ -57,5 +57,5 @@ export async function POST(request: Request) {
     isFirstQuestion
   );
 
-  return Response.json({ prompt });
+  return Response.json(result);
 }

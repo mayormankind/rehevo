@@ -2,20 +2,19 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import {
   Settings2,
   Lock,
   Bell,
   User,
-  ChevronRight,
   Shield,
   ArrowRight,
+  Download,
+  Trash2,
 } from "lucide-react";
 import { SettingsSignOut } from "@/components/rehevo/settings-sign-out";
-
-/* ------------------------------------------------------------------ */
-/*  Types                                                              */
-/* ------------------------------------------------------------------ */
+import { DELETE_CONFIRMATION } from "@/lib/account/account-data";
 
 type TabId = "profile" | "preferences" | "privacy" | "notifications";
 
@@ -32,11 +31,8 @@ interface SettingsPageClientProps {
   focusArea: string;
   joinedDate: string;
   initials: string;
+  sessionCount: number;
 }
-
-/* ------------------------------------------------------------------ */
-/*  Shared visual primitives                                           */
-/* ------------------------------------------------------------------ */
 
 function Panel({ children }: { children: React.ReactNode }) {
   return (
@@ -45,28 +41,6 @@ function Panel({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
-
-function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
-  return (
-    <button
-      role="switch"
-      aria-checked={on}
-      onClick={onToggle}
-      className={`relative w-10 h-6 rounded-full flex-shrink-0 transition-colors duration-200 ${
-        on ? "bg-rehevo-amber" : "bg-surface-light/15"
-      }`}
-    >
-      <span
-        className="absolute top-1 w-4 h-4 rounded-full bg-surface-light transition-all duration-200"
-        style={{ left: on ? "calc(100% - 1.25rem)" : "0.25rem" }}
-      />
-    </button>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  Tab panels                                                         */
-/* ------------------------------------------------------------------ */
 
 function ProfilePanel({
   displayName,
@@ -77,68 +51,41 @@ function ProfilePanel({
 }: SettingsPageClientProps) {
   return (
     <Panel>
-      {/* Avatar + name row */}
       <div className="flex items-start sm:items-center gap-4 sm:gap-5 mb-6">
         <div
           className="w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center flex-shrink-0"
-          style={{
-            background: "linear-gradient(135deg, #F59E3B 0%, #B06A1A 100%)",
-          }}
+          style={{ background: "linear-gradient(135deg, #F59E3B 0%, #B06A1A 100%)" }}
         >
           <span className="font-serif text-lg sm:text-xl text-ink-950 font-medium">
             {initials}
           </span>
         </div>
-
         <div className="flex-1 min-w-0">
-          <h2 className="font-serif text-xl text-surface-light leading-snug">
-            {displayName}
-          </h2>
-          <p className="text-sm text-surface-light/50 mt-0.5 truncate">
-            {email}
-          </p>
-          <span className="inline-flex items-center gap-1.5 mt-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-medium tracking-wide text-rehevo-amber border border-rehevo-amber/30 bg-rehevo-amber/10">
-            <span className="w-1.5 h-1.5 rounded-full bg-rehevo-amber" />
-            Active member
-          </span>
+          <h2 className="font-serif text-xl text-surface-light leading-snug">{displayName}</h2>
+          <p className="text-sm text-surface-light/60 mt-0.5 truncate">{email}</p>
         </div>
-
-        <button className="flex-shrink-0 hidden sm:flex items-center gap-1.5 text-[11px] text-surface-light/50 hover:text-surface-light transition-colors px-3 py-1.5 rounded-md border border-surface-light/15 hover:border-surface-light/30">
-          Edit profile
-        </button>
       </div>
-
       <div className="border-t border-surface-light/[0.07] mb-6" />
-
-      {/* Personal information */}
-      <div>
-        <h3 className="text-sm font-medium text-surface-light mb-4">
-          Personal Information
-        </h3>
-        <div className="flex flex-col gap-4">
-          {[
-            { label: "Full Name", value: displayName },
-            { label: "Email Address", value: email },
-            { label: "Practice Focus", value: focusArea },
-            { label: "Joined", value: joinedDate },
-          ].map(({ label, value }) => (
-            <div key={label} className="flex items-start justify-between gap-4">
-              <p className="text-[10px] font-medium tracking-[0.12em] uppercase text-surface-light/35 min-w-[110px] flex-shrink-0">
-                {label}
-              </p>
-              <p className="text-sm text-surface-light/80 text-right">
-                {value}
-              </p>
-            </div>
-          ))}
-        </div>
+      <h3 className="text-sm font-medium text-surface-light mb-4">Personal Information</h3>
+      <div className="flex flex-col gap-4">
+        {[
+          { label: "Full Name", value: displayName },
+          { label: "Email Address", value: email },
+          { label: "Practice Focus", value: focusArea },
+          { label: "Joined", value: joinedDate },
+        ].map(({ label, value }) => (
+          <div key={label} className="flex items-start justify-between gap-4">
+            <p className="text-[10px] font-medium tracking-[0.12em] uppercase text-surface-light/45 min-w-[110px] flex-shrink-0">
+              {label}
+            </p>
+            <p className="text-sm text-surface-light/85 text-right">{value}</p>
+          </div>
+        ))}
       </div>
-
-      {/* Privacy note */}
       <div className="flex items-center gap-2 mt-6 pt-4 border-t border-surface-light/[0.07]">
-        <Shield className="w-3.5 h-3.5 text-surface-light/25 flex-shrink-0" />
-        <p className="text-[11px] text-surface-light/35">
-          Your information is secure and only visible to you.
+        <Shield className="w-3.5 h-3.5 text-surface-light/40 flex-shrink-0" />
+        <p className="text-[11px] text-surface-light/50">
+          Your sessions are only visible to your account. Export or delete your data in Privacy &amp; Security.
         </p>
       </div>
     </Panel>
@@ -146,165 +93,128 @@ function ProfilePanel({
 }
 
 function PreferencesPanel() {
-  const PREFERENCES = [
-    { label: "Default difficulty", value: "Moderate" },
-    { label: "Session length", value: "5 minutes" },
-    { label: "Auto-play AI responses", value: "On" },
-    { label: "Rehearsal environment", value: "Quiet room" },
-    { label: "Voice feedback speed", value: "Normal" },
-  ];
-
   return (
     <Panel>
-      <h3 className="text-sm font-medium text-surface-light mb-3">
-        Practice Preferences
-      </h3>
-      <div className="flex flex-col">
-        {PREFERENCES.map(({ label, value }, i) => (
-          <button
-            key={label}
-            className={`flex items-center justify-between py-3.5 text-left group ${
-              i !== PREFERENCES.length - 1
-                ? "border-b border-surface-light/[0.07]"
-                : ""
-            }`}
-          >
-            <span className="text-sm text-surface-light/70 group-hover:text-surface-light transition-colors">
-              {label}
-            </span>
-            <span className="flex items-center gap-2 text-sm text-surface-light/45">
-              {value}
-              <ChevronRight className="w-4 h-4 text-surface-light/20 group-hover:text-surface-light/50 transition-colors" />
-            </span>
-          </button>
-        ))}
-      </div>
-      <p className="text-[11px] text-surface-light/30 mt-4 pt-3 border-t border-surface-light/[0.07]">
-        Preferences are applied to all future rehearsals.
+      <h3 className="text-sm font-medium text-surface-light mb-3">Practice Preferences</h3>
+      <p className="text-sm leading-relaxed text-surface-light/75">
+        Difficulty, context, and your goal are chosen when you set up each
+        rehearsal, so there are no saved preference switches to manage here yet.
+        Nothing on this page pretends to save a setting that is not stored.
       </p>
+      <Link
+        href="/scenarios"
+        className="mt-6 inline-flex items-center gap-2 rounded-full bg-rehevo-amber px-5 py-2.5 text-sm font-medium text-ink-950 hover:bg-rehevo-amber/90"
+      >
+        Choose a scenario <ArrowRight className="h-4 w-4" />
+      </Link>
     </Panel>
   );
 }
 
 function PrivacyPanel() {
-  const SECURITY_ITEMS = [
-    { label: "Change password", value: null },
-    { label: "Two-factor authentication", value: "Off" },
-    { label: "Session recording", value: "Private" },
-    { label: "Data retention", value: "30 days" },
-  ];
+  const [confirmation, setConfirmation] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const canDelete = confirmation === DELETE_CONFIRMATION && !deleting;
+
+  async function handleDelete() {
+    if (!canDelete) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/account/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmation }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(json.error ?? "Your account could not be deleted right now. Please try again.");
+        setDeleting(false);
+        return;
+      }
+      window.location.href = "/login";
+    } catch {
+      setError("Your account could not be deleted right now. Please try again.");
+      setDeleting(false);
+    }
+  }
 
   return (
     <Panel>
-      <h3 className="text-sm font-medium text-surface-light mb-3">
-        Account Security
-      </h3>
+      <h3 className="text-sm font-medium text-surface-light mb-3">Privacy &amp; Security</h3>
+      <p className="text-sm leading-relaxed text-surface-light/75">
+        Your rehearsal sessions and transcripts are stored in Supabase and are
+        only visible to your account. When you rehearse, your answers are sent
+        to OpenAI to generate questions and feedback. Rehevo does not sell your
+        data, and your sessions are not used to train AI models. Data is kept
+        until you delete it or delete your account.
+      </p>
 
-      <div className="flex flex-col">
-        {SECURITY_ITEMS.map(({ label, value }, i) => (
-          <button
-            key={label}
-            className={`flex items-center justify-between py-3 text-left group ${
-              i !== SECURITY_ITEMS.length - 1
-                ? "border-b border-surface-light/[0.07]"
-                : ""
-            }`}
-          >
-            <span className="text-sm text-surface-light/70 group-hover:text-surface-light transition-colors">
-              {label}
-            </span>
-            <span className="flex items-center gap-1.5 text-sm">
-              {value && (
-                <span className="text-surface-light/40 text-[11px]">
-                  {value}
-                </span>
-              )}
-              <ChevronRight className="w-4 h-4 text-surface-light/20 group-hover:text-surface-light/50 transition-colors" />
-            </span>
-          </button>
-        ))}
-      </div>
-
-      <div className="flex items-center gap-2 mt-4 pt-4 border-t border-surface-light/[0.07]">
-        <Shield className="w-3.5 h-3.5 text-surface-light/25 flex-shrink-0" />
-        <p className="text-[11px] text-surface-light/35">
-          Your rehearsal data is private and never shared.
-        </p>
-      </div>
-
-      <div className="mt-4 pt-4 border-t border-surface-light/[0.07]">
+      <div className="mt-6 flex flex-col gap-3 border-t border-surface-light/[0.07] pt-6">
+        <a
+          href="/api/account/export"
+          className="inline-flex items-center justify-center gap-2 rounded-lg border border-surface-light/25 px-4 py-2.5 text-sm text-surface-light hover:border-rehevo-amber hover:text-rehevo-amber"
+        >
+          <Download className="h-4 w-4" /> Download my data (JSON)
+        </a>
+        <Link
+          href="/forgot-password"
+          className="inline-flex items-center justify-center rounded-lg border border-surface-light/25 px-4 py-2.5 text-sm text-surface-light hover:border-rehevo-amber hover:text-rehevo-amber"
+        >
+          Change password by email
+        </Link>
         <SettingsSignOut />
+      </div>
+
+      <div className="mt-8 rounded-lg border border-error/30 bg-error/10 p-5">
+        <h4 className="flex items-center gap-2 text-sm font-semibold text-surface-light">
+          <Trash2 className="h-4 w-4 text-error" /> Delete account
+        </h4>
+        <p className="mt-2 text-sm leading-relaxed text-surface-light/75">
+          This permanently deletes your profile, rehearsal sessions, transcripts,
+          and sign-in account. It cannot be undone. Download your data first if
+          you want a copy.
+        </p>
+        <label className="mt-4 block text-xs font-medium uppercase tracking-wide text-surface-light/60" htmlFor="delete-confirmation">
+          Type {DELETE_CONFIRMATION} to confirm
+        </label>
+        <input
+          id="delete-confirmation"
+          value={confirmation}
+          onChange={(e) => setConfirmation(e.target.value)}
+          autoComplete="off"
+          className="mt-2 w-full rounded-md border border-surface-light/25 bg-ink-950 px-3 py-2.5 text-sm text-surface-light placeholder:text-surface-light/40 outline-none focus:border-error"
+          placeholder={DELETE_CONFIRMATION}
+        />
+        {error && <p className="mt-3 text-sm text-error" role="alert">{error}</p>}
+        <button
+          type="button"
+          onClick={handleDelete}
+          disabled={!canDelete}
+          className="mt-4 w-full rounded-lg bg-error px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {deleting ? "Deleting account..." : "Permanently delete my account"}
+        </button>
       </div>
     </Panel>
   );
 }
 
 function NotificationsPanel() {
-  const NOTIFICATION_ITEMS = [
-    {
-      key: "email",
-      label: "Email notifications",
-      description: "Weekly practice summaries and reminders",
-    },
-    {
-      key: "inApp",
-      label: "In-app alerts",
-      description: "Coaching tips and session reminders",
-    },
-    {
-      key: "weekly",
-      label: "Weekly report",
-      description: "Your progress digest every Monday",
-    },
-    {
-      key: "streak",
-      label: "Streak reminders",
-      description: "Don't lose your practice streak",
-    },
-  ];
-
-  const [state, setState] = useState<Record<string, boolean>>({
-    email: true,
-    inApp: true,
-    weekly: false,
-    streak: false,
-  });
-
   return (
     <Panel>
-      <h3 className="text-sm font-medium text-surface-light mb-3">
-        Notification Preferences
-      </h3>
-      <div className="flex flex-col">
-        {NOTIFICATION_ITEMS.map(({ key, label, description }, i) => (
-          <div
-            key={key}
-            className={`flex items-center justify-between gap-4 py-4 ${
-              i !== NOTIFICATION_ITEMS.length - 1
-                ? "border-b border-surface-light/[0.07]"
-                : ""
-            }`}
-          >
-            <div className="flex flex-col gap-0.5">
-              <p className="text-sm text-surface-light/70">{label}</p>
-              <p className="text-[11px] text-surface-light/35">{description}</p>
-            </div>
-            <Toggle
-              on={state[key]}
-              onToggle={() => setState((s) => ({ ...s, [key]: !s[key] }))}
-            />
-          </div>
-        ))}
-      </div>
+      <h3 className="text-sm font-medium text-surface-light mb-3">Notifications</h3>
+      <p className="text-sm leading-relaxed text-surface-light/75">
+        Rehevo does not send practice reminders or weekly reports yet, so there
+        are no notification switches to turn on or off. Account emails, such as
+        verification and password reset, are still sent when you ask for them.
+      </p>
     </Panel>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Progress card (persistent right column)                            */
-/* ------------------------------------------------------------------ */
-
-function ProgressCard() {
+function ProgressCard({ sessionCount }: { sessionCount: number }) {
   return (
     <div className="relative rounded-lg overflow-hidden border border-surface-light/10">
       <div className="absolute inset-0 z-0">
@@ -315,61 +225,43 @@ function ProgressCard() {
           className="object-cover object-center"
           sizes="(max-width: 1024px) 100vw, 300px"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/70 to-ink-950/30" />
+        <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/80 to-ink-950/40" />
       </div>
-
-      <div className="relative z-10 p-6">
+      <div className="relative z-10 p-6 text-surface-light">
         <span className="h-px w-6 bg-rehevo-amber/80 block mb-4" />
         <h3 className="font-serif text-2xl leading-snug mb-2">
           Small steps.
           <br />
           Big progress.
         </h3>
-        <p className="text-xs text-surface-light/50 leading-relaxed mb-6">
+        <p className="text-xs text-surface-light/70 leading-relaxed mb-6">
           Every rehearsal builds a more confident you.
         </p>
-
-        <div className="grid grid-cols-3 gap-2 mb-6">
-          {[
-            { value: "8", label: "Sessions" },
-            { value: "3", label: "Day streak" },
-            { value: "+12%", label: "Improvement" },
-          ].map(({ value, label }) => (
-            <div key={label}>
-              <p className="font-serif text-xl leading-none mb-1">{value}</p>
-              <p className="text-[10px] text-surface-light/40 leading-tight">
-                {label}
-              </p>
-            </div>
-          ))}
+        <div className="mb-6">
+          <p className="font-serif text-4xl leading-none mb-1">{sessionCount}</p>
+          <p className="text-[11px] text-surface-light/65">
+            {sessionCount === 1 ? "Rehearsal saved to your account" : "Rehearsals saved to your account"}
+          </p>
         </div>
-
-        <button className="w-full flex items-center justify-between px-4 py-3 rounded-lg border border-rehevo-amber/25 bg-rehevo-amber/10 hover:bg-rehevo-amber/15 transition-colors duration-200">
-          <span className="text-sm text-surface-light/80">
-            View detailed progress
-          </span>
+        <Link
+          href="/sessions"
+          className="w-full flex items-center justify-between px-4 py-3 rounded-lg border border-rehevo-amber/40 bg-ink-950/60 hover:bg-rehevo-amber/15 transition-colors duration-200"
+        >
+          <span className="text-sm text-surface-light">View your sessions</span>
           <ArrowRight className="w-4 h-4 text-rehevo-amber" />
-        </button>
+        </Link>
       </div>
     </div>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/*  Root client component                                              */
-/* ------------------------------------------------------------------ */
 
 export function SettingsPageClient(props: SettingsPageClientProps) {
   const [activeTab, setActiveTab] = useState<TabId>("profile");
 
   return (
     <>
-      {/* ── Mobile tab strip (full-bleed, scrollable) ── */}
       <div className="lg:hidden -mx-6 px-6 mb-5">
-        <div
-          className="flex gap-1.5 overflow-x-auto pb-0.5"
-          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-        >
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5" style={{ scrollbarWidth: "none" }}>
           {TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -379,15 +271,11 @@ export function SettingsPageClient(props: SettingsPageClientProps) {
                 aria-pressed={isActive}
                 className={`flex-shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium transition-all duration-150 whitespace-nowrap min-h-[36px] border ${
                   isActive
-                    ? "text-surface-light bg-surface-light/10 border-rehevo-amber/40"
-                    : "text-surface-light/50 hover:text-surface-light/80 bg-surface-light/[0.04] border-surface-light/10"
+                    ? "text-surface-light bg-surface-light/10 border-rehevo-amber/50"
+                    : "text-surface-light/65 hover:text-surface-light bg-surface-light/[0.04] border-surface-light/15"
                 }`}
               >
-                <tab.icon
-                  className={`w-3.5 h-3.5 ${
-                    isActive ? "text-rehevo-amber" : "text-surface-light/30"
-                  }`}
-                />
+                <tab.icon className={`w-3.5 h-3.5 ${isActive ? "text-rehevo-amber" : "text-surface-light/45"}`} />
                 {tab.label}
               </button>
             );
@@ -395,9 +283,7 @@ export function SettingsPageClient(props: SettingsPageClientProps) {
         </div>
       </div>
 
-      {/* ── Main grid ── */}
       <div className="grid grid-cols-1 lg:grid-cols-[220px_1fr_300px] gap-8 xl:gap-10">
-        {/* Desktop sidebar */}
         <aside className="hidden lg:flex flex-col gap-6">
           <nav className="flex flex-col gap-0.5" aria-label="Account settings">
             {TABS.map((tab) => {
@@ -410,30 +296,17 @@ export function SettingsPageClient(props: SettingsPageClientProps) {
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-all duration-150 w-full text-left ${
                     isActive
                       ? "bg-rehevo-amber/10 text-surface-light font-medium border-l-2 border-rehevo-amber"
-                      : "text-surface-light/50 hover:text-surface-light hover:bg-surface-light/[0.04] border-l-2 border-transparent"
+                      : "text-surface-light/65 hover:text-surface-light hover:bg-surface-light/[0.04] border-l-2 border-transparent"
                   }`}
                 >
-                  <tab.icon
-                    className={`w-4 h-4 flex-shrink-0 ${
-                      isActive ? "text-rehevo-amber" : "text-surface-light/30"
-                    }`}
-                  />
+                  <tab.icon className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-rehevo-amber" : "text-surface-light/45"}`} />
                   {tab.label}
                 </button>
               );
             })}
           </nav>
-
-          {/* Tagline */}
-          <div className="mt-auto pt-12 lg:pt-20">
-            <div className="w-6 h-px bg-surface-light/20 mb-4" />
-            <p className="font-serif text-sm leading-snug text-surface-light/40 italic">
-              Better conversations build a stronger you.
-            </p>
-          </div>
         </aside>
 
-        {/* Tab content */}
         <main aria-live="polite" className="min-w-0">
           {activeTab === "profile" && <ProfilePanel {...props} />}
           {activeTab === "preferences" && <PreferencesPanel />}
@@ -441,9 +314,8 @@ export function SettingsPageClient(props: SettingsPageClientProps) {
           {activeTab === "notifications" && <NotificationsPanel />}
         </main>
 
-        {/* Persistent right column */}
         <aside className="flex flex-col gap-4 min-w-0">
-          <ProgressCard />
+          <ProgressCard sessionCount={props.sessionCount} />
         </aside>
       </div>
     </>

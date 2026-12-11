@@ -5,6 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ArrowLeft, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MockAiBanner } from "@/components/rehevo/mock-ai-banner";
+import type { AiMode } from "@/lib/ai/ai-mode";
 
 export interface ReflectionMoment {
   turnNumber: number;
@@ -25,6 +27,8 @@ interface ReflectionClientProps {
   dimensions: { label: string; value: number }[];
   moments: ReflectionMoment[];
   importantMoment: ReflectionMoment | null;
+  aiMode?: AiMode;
+  fallbackReason?: string | null;
 }
 
 const DIMENSION_NOTES: Record<string, string> = {
@@ -44,6 +48,8 @@ export function ReflectionClient({
   dimensions,
   moments,
   importantMoment,
+  aiMode,
+  fallbackReason,
 }: ReflectionClientProps) {
   const weakestDim =
     dimensions.length > 0
@@ -162,6 +168,8 @@ export function ReflectionClient({
                 )}
               </div>
             </div>
+
+            <MockAiBanner aiMode={aiMode} fallbackReason={fallbackReason} tone="light" />
 
             {/* Summary statement */}
             <h2 className="font-serif text-3xl md:text-[2.75rem] leading-[1.12] tracking-tight text-[#1a120a] max-w-[560px]">

@@ -66,6 +66,10 @@
 }
 
 :root {
+  /* Rehevo is designed as a dark product. Do not flip these tokens in
+     light OS mode: dark sections hardcode ink backgrounds, so flipping
+     --foreground to ink made text near-black on near-black. */
+  color-scheme: dark;
   --background: #0B0F14;
   --foreground: #EBE6E1;
 
@@ -83,15 +87,6 @@
   --info-blue: #3882F6;
   --success: #10B981;
   --error: #EF4444;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    --background: #EBE6E1;
-    --foreground: #0B0F14;
-    --foreground-muted: rgba(11, 15, 20, 0.5);
-    --foreground-border: rgba(11, 15, 20, 0.1);
-  }
 }
 
 body {
