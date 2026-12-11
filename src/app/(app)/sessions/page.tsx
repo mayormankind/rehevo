@@ -61,8 +61,10 @@ export default async function SessionsPage() {
         .order("turn_number", { ascending: true })
     : { data: [] };
 
-  const turnsBySession = new Map<string, NonNullable<typeof turns>>();
-  for (const t of turns ?? []) {
+  type TurnRow = { session_id: string; role: string; created_at: string };
+  const turnRows = (turns ?? []) as TurnRow[];
+  const turnsBySession = new Map<string, TurnRow[]>();
+  for (const t of turnRows) {
     const list = turnsBySession.get(t.session_id) ?? [];
     list.push(t);
     turnsBySession.set(t.session_id, list);
