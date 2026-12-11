@@ -9,6 +9,8 @@ import { Mic, MicOff, Keyboard, LogOut, Lock, Send, Check } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { getScenario } from "@/lib/constants/scenarios";
 import { getNextAIResponse } from "@/lib/ai/mock-engine"; // text-mode fallback only
+import { aiModeFields, type AiMode } from "@/lib/ai/ai-mode";
+import { MockAiBanner } from "@/components/rehevo/mock-ai-banner";
 import type { RehearsalSession, RehearsalTurn } from "@/types/rehearsal";
 
 const TOTAL_QUESTIONS = 5;
@@ -110,11 +112,17 @@ interface RealtimeEvent {
 /*  Text-mode fallback — /api/ai/turn, used when realtime is down      */
 /* ------------------------------------------------------------------ */
 
+interface AiPromptResult {
+  prompt: string;
+  aiMode: AiMode;
+  fallbackReason: string | null;
+}
+
 async function fetchAIPrompt(
   sessionId: string,
   scenarioId: string,
   aiTurnCount: number
-): Promise<string> {
+): Promise<AiPromptResult> {
   try {
     const res = await fetch("/api/ai/turn", {
       method: "POST",
@@ -123,11 +131,19 @@ async function fetchAIPrompt(
       signal: AbortSignal.timeout(AI_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`AI API ${res.status}`);
-    const data = (await res.json()) as { prompt?: string };
+    const data = (await res.json()) as Partial<AiPromptResult>;
     if (!data.prompt) throw new Error("Empty prompt");
-    return data.prompt;
+    return {
+      prompt: data.prompt,
+      aiMode: data.aiMode === "mock" ? "mock" : "live",
+      fallbackReason: data.fallbackReason ?? null,
+    };
   } catch {
-    return getNextAIResponse(scenarioId, aiTurnCount);
+    // Client fallback is sample mode too, and the banner must say so.
+    return {
+      prompt: getNextAIResponse(scenarioId, aiTurnCount),
+      ...aiModeFields("mock"),
+    };
   }
 }
 
@@ -178,6 +194,8 @@ export default function RehearsalRoomClient({
   const [interimUserText, setInterimUserText] = useState("");
   const [interimAiText, setInterimAiText] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [aiMode, setAiMode] = useState<AiMode>("live");
+  const [fallbackReason, setFallbackReason] = useState<string | null>(null);
 
   // Text fallback controls
   const [typedOpen, setTypedOpen] = useState(false);
@@ -351,7 +369,7 @@ export default function RehearsalRoomClient({
         }
 
         case "error":
-          setNotice("The voice connection hit a problem — you can keep typing.");
+          setNotice("The voice connection hit a problem. You can keep typing, and sample mode will be labelled if AI is unavailable.");
           break;
       }
   };
@@ -364,10 +382,18 @@ export default function RehearsalRoomClient({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sessionId }),
     });
-    if (!tokenRes.ok) throw new Error(`Token ${tokenRes.status}`);
-    const { clientSecret } = (await tokenRes.json()) as {
+    const tokenData = (await tokenRes.json().catch(() => ({}))) as {
       clientSecret?: string;
+      aiMode?: AiMode;
+      fallbackReason?: string | null;
+      error?: string;
     };
+    if (tokenData.aiMode) {
+      setAiMode(tokenData.aiMode);
+      setFallbackReason(tokenData.fallbackReason ?? null);
+    }
+    if (!tokenRes.ok) throw new Error(tokenData.error ?? `Token ${tokenRes.status}`);
+    const { clientSecret } = tokenData;
     if (!clientSecret) throw new Error("No client secret");
 
     // 2. Microphone
@@ -392,7 +418,7 @@ export default function RehearsalRoomClient({
       if (pc.connectionState === "failed" || pc.connectionState === "closed") {
         teardownVoice();
         setNotice(
-          "The voice connection dropped — this rehearsal continues as typed turns."
+          "The voice connection dropped. This rehearsal continues as typed turns."
         );
         setTypedOpen(true);
         if (stateRef.current !== "completed" && stateRef.current !== "ready") {
@@ -505,16 +531,18 @@ export default function RehearsalRoomClient({
       // the room stays fully usable as a typed rehearsal.
       teardownVoice();
       setNotice(
-        "Live voice isn't available right now — this rehearsal will run as typed turns."
+        "Live voice is not available right now. This rehearsal will run as typed turns."
       );
     }
 
     // ── Text fallback path ──
     setState("processing");
-    const prompt = await fetchAIPrompt(sessionId, initialSession.scenario_id, 0);
-    await insertTurn("ai", prompt);
+    const result = await fetchAIPrompt(sessionId, initialSession.scenario_id, 0);
+    setAiMode(result.aiMode);
+    setFallbackReason(result.fallbackReason);
+    await insertTurn("ai", result.prompt);
     setQuestionIndex(1);
-    setCurrentPrompt(prompt);
+    setCurrentPrompt(result.prompt);
     setTypedOpen(true);
     setState("listening");
   };
@@ -527,7 +555,7 @@ export default function RehearsalRoomClient({
     } catch {
       teardownVoice();
       setNotice(
-        "Live voice isn't available right now — this rehearsal will run as typed turns."
+        "Live voice is not available right now. This rehearsal will run as typed turns."
       );
       setTypedOpen(true);
       setState("listening");
@@ -573,9 +601,11 @@ export default function RehearsalRoomClient({
       initialSession.scenario_id,
       questionIndex
     );
-    await insertTurn("ai", next);
+    setAiMode(next.aiMode);
+    setFallbackReason(next.fallbackReason);
+    await insertTurn("ai", next.prompt);
     setQuestionIndex((i) => i + 1);
-    setCurrentPrompt(next);
+    setCurrentPrompt(next.prompt);
     setTypedOpen(true);
     setState("listening");
   };
@@ -769,6 +799,12 @@ export default function RehearsalRoomClient({
                   : ""}
         </p>
 
+        <MockAiBanner
+          aiMode={aiMode}
+          fallbackReason={fallbackReason}
+          className="mt-4 max-w-[520px] text-left"
+        />
+
         {/* Notice — voice/mic/connectivity issues, honest not silent */}
         {notice && (
           <p className="mt-3 text-[11px] text-rehevo-amber/80 max-w-[300px] leading-relaxed">
@@ -859,7 +895,7 @@ export default function RehearsalRoomClient({
                 Type your response
               </button>
               <p className="text-[11px] text-surface-light/35">
-                Voice unavailable — typed rehearsal
+                Voice unavailable. Typed rehearsal
               </p>
             </>
           )}

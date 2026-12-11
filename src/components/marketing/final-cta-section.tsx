@@ -83,9 +83,9 @@ function FinalCTASection() {
             <button
               className="
                 group flex items-center gap-3 px-8 py-3.5
-                border border-foreground/40 hover:border-foreground/70
-                rounded-full text-sm font-medium text-foreground
-                hover:bg-foreground/5
+                border border-surface-light/50 bg-ink-950/60 hover:border-rehevo-amber
+                rounded-full text-sm font-medium text-surface-light
+                hover:bg-rehevo-amber hover:text-ink-950
                 transition-all duration-300
                 cursor-pointer
               "
@@ -94,6 +94,13 @@ function FinalCTASection() {
               <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
             </button>
           </Link>
+          <p className="mt-5 text-sm text-surface-light/80">
+            Not ready to sign up?{" "}
+            <Link href="/demo" className="font-medium text-rehevo-amber underline underline-offset-4 hover:text-surface-light">
+              See a sample rehearsal first
+            </Link>
+            . Early access, no paid plan live today.
+          </p>
         </motion.div>
 
         <motion.div

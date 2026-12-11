@@ -3,7 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import DrillClient from "@/components/rehevo/drill-client";
 import { getNextAIResponse } from "@/lib/ai/mock-engine";
-import { evaluateTurn, getDrillPrompt } from "@/lib/ai/openai-engine";
+import { evaluateTurn, getDrillPromptWithMode } from "@/lib/ai/openai-engine";
+import { aiModeFields } from "@/lib/ai/ai-mode";
 import { getScenario } from "@/lib/constants/scenarios";
 
 export const metadata: Metadata = {
@@ -82,14 +83,18 @@ export default async function DrillPage({
   const questionIndex = allTurns.filter(
     (t) => t.role === "ai" && t.turn_number < target.turn_number
   ).length;
+  const drillResult = await getDrillPromptWithMode(
+    session.scenario_id,
+    prompt,
+    target.content,
+    original.dimension
+  );
   const retryPrompt =
-    (await getDrillPrompt(
-      session.scenario_id,
-      prompt,
-      target.content,
-      original.dimension
-    )) ??
+    drillResult?.prompt ??
     getNextAIResponse(session.scenario_id, Math.min(questionIndex + 1, 4));
+  const retryAiMode = drillResult?.aiMode ?? "mock";
+  const retryFallbackReason =
+    drillResult?.fallbackReason ?? aiModeFields("mock").fallbackReason;
 
   // The original evaluation's score for the weakest dimension — used for
   // an honest before/after comparison in the drill result.
@@ -127,6 +132,9 @@ export default async function DrillPage({
       dimension={original.dimension}
       timestamp={timestamp}
       otherMoments={otherMoments}
+      originalAiMode={original.aiMode}
+      retryAiMode={retryAiMode}
+      fallbackReason={retryFallbackReason ?? original.fallbackReason}
     />
   );
 }

@@ -15,6 +15,8 @@ const PROTECTED_PATHS = [
   "/onboarding",
 ];
 
+// Public pages such as /demo and /pricing are intentionally not protected:
+// judges and visitors must reach the sample without an account.
 // Pages only meant for signed-out visitors.
 const AUTH_PAGES = ["/login", "/signup", "/forgot-password"];
 

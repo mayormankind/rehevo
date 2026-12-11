@@ -35,6 +35,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  // evaluation.aiMode is "mock" when heuristic estimates replaced live AI.
   const evaluation = await evaluateTurn(session.scenario_id, prompt, response);
   return Response.json(evaluation);
 }

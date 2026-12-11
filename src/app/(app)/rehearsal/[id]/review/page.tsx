@@ -60,7 +60,7 @@ export default async function ReviewPage({
     return `${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`;
   };
 
-  // Evaluate all user turns in parallel with real AI (falls back to mock)
+  // Evaluate all user turns. Mock fallback is labelled, never silent.
   const evaluated = await Promise.all(
     userTurns.map(async (turn) => {
       const promptTurn = [...allTurns]
@@ -131,6 +131,11 @@ export default async function ReviewPage({
       dimensions={dimensions}
       moments={moments}
       importantMoment={important}
+      aiMode={evaluated.some(({ evaluation }) => evaluation.aiMode === "mock") ? "mock" : "live"}
+      fallbackReason={
+        evaluated.find(({ evaluation }) => evaluation.aiMode === "mock")
+          ?.evaluation.fallbackReason ?? null
+      }
     />
   );
 }

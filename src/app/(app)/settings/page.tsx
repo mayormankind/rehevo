@@ -25,6 +25,11 @@ export default async function SettingsPage() {
     .eq("id", user.id)
     .single();
 
+  const { count: sessionCount } = await supabase
+    .from("rehearsal_sessions")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id);
+
   const displayName = profile?.full_name || "Your Name";
   const email = user.email || "";
   const focusArea = profile?.primary_category || "Not set";
@@ -67,6 +72,7 @@ export default async function SettingsPage() {
           focusArea={focusArea}
           joinedDate={joinedDate}
           initials={initials}
+          sessionCount={sessionCount ?? 0}
         />
       </div>
     </main>

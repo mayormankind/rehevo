@@ -155,7 +155,8 @@ export default function MarketingPage() {
                 {[
                   { label: "How it works", href: "/how-it-works" },
                   { label: "Scenarios", href: "/scenarios" },
-                  { label: "Why Rehevo", href: "/how-it-works" },
+                  { label: "Try the demo", href: "/demo" },
+                  { label: "Pricing", href: "/pricing" },
                 ].map((item, i) => (
                   <motion.div
                     key={item.label}
@@ -280,7 +281,7 @@ export default function MarketingPage() {
                 <Link href="/signup">
                   <Button
                     size="lg"
-                    className="border border-white/20 text-white hover:bg-rehevo-amber/90 font-medium px-8 h-12 rounded-full" variant={"outline"}
+                    className="border border-surface-light/40 bg-ink-950/70 text-surface-light hover:bg-rehevo-amber hover:text-ink-950 font-medium px-8 h-12 rounded-full" variant={"outline"}
                   >
                     <StageCue type={1} />
                     <span className="ml-1">Enter your rehearsal room</span>
@@ -288,13 +289,13 @@ export default function MarketingPage() {
                   </Button>
                 </Link>
               )}
-              <Link href="/how-it-works">
+              <Link href="/demo">
                 <Button
                   size="lg" variant={"outline"}
-                  className="text-rehevo-amber hover:text-rehevo-amber font-medium px-8 h-12 rounded-full hover:bg-rehevo-amber/10"
+                  className="border border-rehevo-amber/70 bg-ink-950/60 text-rehevo-amber hover:bg-rehevo-amber hover:text-ink-950 font-medium px-8 h-12 rounded-full"
                 >
                   <Play className="mr-2 h-4 w-4" />
-                  See how it works
+                  Try the demo
                 </Button>
               </Link>
             </div>

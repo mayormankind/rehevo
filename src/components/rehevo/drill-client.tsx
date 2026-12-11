@@ -14,6 +14,8 @@ import {
   Sun,
 } from "lucide-react";
 import { evaluateMoment } from "@/lib/ai/mock-engine";
+import { aiModeFields, type AiMode } from "@/lib/ai/ai-mode";
+import { MockAiBanner } from "@/components/rehevo/mock-ai-banner";
 
 interface OtherMoment {
   turnNumber: number;
@@ -21,6 +23,8 @@ interface OtherMoment {
 }
 
 interface DrillResult {
+  aiMode?: AiMode;
+  fallbackReason?: string | null;
   score: number;
   observation: string;
   dimension: string;
@@ -41,6 +45,9 @@ interface DrillClientProps {
   dimension: string;
   timestamp: string;
   otherMoments: OtherMoment[];
+  originalAiMode?: AiMode;
+  retryAiMode?: AiMode;
+  fallbackReason?: string | null;
 }
 
 /* Small static signal strip for the input card */
@@ -88,6 +95,9 @@ export default function DrillClient({
   dimension,
   timestamp,
   otherMoments,
+  originalAiMode,
+  retryAiMode,
+  fallbackReason,
 }: DrillClientProps) {
   const router = useRouter();
   const [attempt, setAttempt] = useState("");
@@ -117,7 +127,7 @@ export default function DrillClient({
       // Evaluator unavailable — mock keeps the drill honest about
       // overall movement, but contributes no fabricated dimensions.
       const mock = evaluateMoment(response);
-      setResult({ ...mock, dimensions: [] });
+      setResult({ ...aiModeFields("mock"), ...mock, dimensions: [] });
     }
 
     setEvaluating(false);
@@ -219,6 +229,11 @@ export default function DrillClient({
         <h1 className="font-serif text-4xl md:text-5xl leading-[1.08] tracking-tight mb-3">
           Let&apos;s try that again.
         </h1>
+        <MockAiBanner
+          aiMode={result?.aiMode ?? (originalAiMode === "mock" || retryAiMode === "mock" ? "mock" : "live")}
+          fallbackReason={result?.fallbackReason ?? fallbackReason}
+          className="mb-6 max-w-[720px]"
+        />
         <p className="text-sm text-surface-light/55 leading-relaxed mb-8 md:mb-10">
           Same moment. One deliberate change. Take another shot.
         </p>

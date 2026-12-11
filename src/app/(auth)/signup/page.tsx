@@ -5,6 +5,7 @@ import Image from "next/image";
 import { motion } from "motion/react";
 import { Eye, EyeOff, Mail, Lock, User } from "lucide-react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { RehevoButton } from "@/components/rehevo/rehevo-button";
 import { GoogleAuthButton, AuthDivider } from "@/components/rehevo/google-auth-button";
 
@@ -80,8 +81,14 @@ export default function SignupPage() {
             <h1 className="font-serif text-3xl md:text-4xl lg:text-5xl text-foreground leading-[1.08] tracking-tight">
               Create your account.
             </h1>
-            <p className="text-sm md:text-base text-foreground/55 leading-relaxed max-w-md">
-              Start rehearsing today.
+            <p className="text-sm md:text-base text-surface-light/75 leading-relaxed max-w-md">
+              Start rehearsing today. Or see a sample first, no account needed.
+            </p>
+            <p className="text-[11px] text-surface-light/60">
+              Just looking?{" "}
+              <Link href="/demo" className="text-rehevo-amber hover:text-rehevo-amber/75 transition-colors">
+                Try the demo
+              </Link>
             </p>
           </motion.div>
 
@@ -96,11 +103,11 @@ export default function SignupPage() {
                 <p className="text-sm text-error">{error}</p>
               )}
               <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-medium tracking-wide text-foreground/55 uppercase">
+                <label className="text-[11px] font-medium tracking-wide text-surface-light/75 uppercase">
                   Full name
                 </label>
                 <div className="relative">
-                  <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[15px] w-[15px] text-foreground/35 pointer-events-none" />
+                  <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[15px] w-[15px] text-surface-light/60 pointer-events-none" />
                   <input
                     type="text"
                     placeholder="John Doe"
@@ -110,7 +117,7 @@ export default function SignupPage() {
                     className="
                     w-full h-[46px] pl-10 pr-4
                     bg-ink-800/50 border border-foreground/12
-                    text-sm text-foreground placeholder:text-foreground/25
+                    text-sm text-foreground placeholder:text-surface-light/50
                     outline-none
                     focus:border-rehevo-amber/40 focus:ring-1 focus:ring-rehevo-amber/15
                     transition-all duration-200
@@ -120,11 +127,11 @@ export default function SignupPage() {
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-medium tracking-wide text-foreground/55 uppercase">
+                <label className="text-[11px] font-medium tracking-wide text-surface-light/75 uppercase">
                   Email address
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[15px] w-[15px] text-foreground/35 pointer-events-none" />
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[15px] w-[15px] text-surface-light/60 pointer-events-none" />
                   <input
                     type="email"
                     placeholder="you@example.com"
@@ -134,7 +141,7 @@ export default function SignupPage() {
                     className="
                     w-full h-[46px] pl-10 pr-4
                     bg-ink-800/50 border border-foreground/12
-                    text-sm text-foreground placeholder:text-foreground/25
+                    text-sm text-foreground placeholder:text-surface-light/50
                     outline-none
                     focus:border-rehevo-amber/40 focus:ring-1 focus:ring-rehevo-amber/15
                     transition-all duration-200
@@ -144,11 +151,11 @@ export default function SignupPage() {
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-medium tracking-wide text-foreground/55 uppercase">
+                <label className="text-[11px] font-medium tracking-wide text-surface-light/75 uppercase">
                   Password
                 </label>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[15px] w-[15px] text-foreground/35 pointer-events-none" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-[15px] w-[15px] text-surface-light/60 pointer-events-none" />
                   <input
                     type={showPw ? "text" : "password"}
                     placeholder="Create a password"
@@ -159,7 +166,7 @@ export default function SignupPage() {
                     className="
                       w-full h-[46px] pl-10 pr-10
                       bg-ink-800/50 border border-foreground/12
-                      text-sm text-foreground placeholder:text-foreground/25
+                      text-sm text-foreground placeholder:text-surface-light/50
                       outline-none
                       focus:border-rehevo-amber/40 focus:ring-1 focus:ring-rehevo-amber/15
                       transition-all duration-200
@@ -170,13 +177,20 @@ export default function SignupPage() {
                     type="button"
                     aria-label={showPw ? "Hide password" : "Show password"}
                     onClick={() => setShowPw((p) => !p)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-foreground/35 hover:text-foreground/65 transition-colors"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-surface-light/60 hover:text-foreground/65 transition-colors"
                   >
                     {showPw ? <EyeOff className="h-[15px] w-[15px]" /> : <Eye className="h-[15px] w-[15px]" />}
                   </button>
                 </div>
               </div>
 
+              <p className="text-xs leading-relaxed text-surface-light/65">
+                Use at least 6 characters. By creating an account you agree to the{" "}
+                <Link href="/terms" className="text-rehevo-amber underline underline-offset-2">Terms</Link>
+                {" "}and{" "}
+                <Link href="/privacy" className="text-rehevo-amber underline underline-offset-2">Privacy Policy</Link>.
+                Early access, no paid plan live today.
+              </p>
               <RehevoButton type="submit" variant="default" size="lg" className="w-full mt-2" disabled={loading}>
                 {loading ? "Creating account..." : "Sign up"}
               </RehevoButton>
@@ -187,7 +201,7 @@ export default function SignupPage() {
               <GoogleAuthButton label="Sign up with Google" />
             </div>
 
-            <p className="text-[11px] text-foreground/35">
+            <p className="text-[11px] text-surface-light/60">
               Already have an account?{" "}
               <button
                 onClick={() => router.push("/login")}

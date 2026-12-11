@@ -41,12 +41,7 @@ export default function ContactPage() {
             <p className="text-sm text-foreground/55 leading-relaxed">
               For questions about Rehevo, features, or how to get started.
             </p>
-            <a
-              href="mailto:hello@rehevo.com"
-              className="text-sm text-rehevo-amber hover:text-rehevo-amber/80 transition-colors mt-1"
-            >
-              hello@rehevo.com
-            </a>
+            <p className="text-sm text-surface-light/60 mt-1">For account data, use Settings to export or delete your data. A public contact email is not confirmed yet in early access.</p>
           </div>
 
           <div className="flex flex-col gap-2 pb-10 border-b border-foreground/[0.07]">
@@ -54,12 +49,7 @@ export default function ContactPage() {
             <p className="text-sm text-foreground/55 leading-relaxed">
               For technical issues, account problems, or help with a rehearsal session.
             </p>
-            <a
-              href="mailto:support@rehevo.com"
-              className="text-sm text-rehevo-amber hover:text-rehevo-amber/80 transition-colors mt-1"
-            >
-              support@rehevo.com
-            </a>
+            <p className="text-sm text-surface-light/60 mt-1">For account data, use Settings to export or delete your data. A public contact email is not confirmed yet in early access.</p>
           </div>
 
           <div className="flex flex-col gap-2 pb-10 border-b border-foreground/[0.07]">
@@ -67,22 +57,17 @@ export default function ContactPage() {
             <p className="text-sm text-foreground/55 leading-relaxed">
               For privacy, data, or legal matters.
             </p>
-            <a
-              href="mailto:legal@rehevo.com"
-              className="text-sm text-rehevo-amber hover:text-rehevo-amber/80 transition-colors mt-1"
-            >
-              legal@rehevo.com
-            </a>
+            <p className="text-sm text-surface-light/60 mt-1">For account data, use Settings to export or delete your data. A public contact email is not confirmed yet in early access.</p>
           </div>
 
           <div className="flex flex-col gap-2">
             <h2 className="font-serif text-xl text-foreground tracking-tight">Social</h2>
             <p className="text-sm text-foreground/55 leading-relaxed">
-              Follow us for updates, tips, and stories about communication.
+              See a sample rehearsal, or read why Rehevo was built.
             </p>
             <div className="flex items-center gap-4 mt-3">
               <a
-                href="https://linkedin.com"
+                href="/about"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-sm text-foreground/55 hover:text-foreground transition-colors"
@@ -90,7 +75,7 @@ export default function ContactPage() {
                 LinkedIn
               </a>
               <a
-                href="https://x.com"
+                href="/demo"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-sm text-foreground/55 hover:text-foreground transition-colors"

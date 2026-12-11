@@ -3,12 +3,15 @@
  * turn evaluation. Never import this from client components; use the
  * /api/ai/turn route instead for client-side needs.
  *
- * Falls back to mock-engine if OPENAI_API_KEY is missing or the call fails,
- * so the app stays functional in development without a key.
+ * Falls back to mock-engine if OPENAI_API_KEY is missing or the call fails.
+ * Every fallback is labelled aiMode "mock" so the UI can disclose it.
  */
 import OpenAI from "openai";
 import { getScenario } from "@/lib/constants/scenarios";
 import { evaluateMoment, getNextAIResponse } from "./mock-engine";
+import { aiModeFields, logAiFallback, type AiMode } from "./ai-mode";
+
+export type { AiMode };
 
 // ---------------------------------------------------------------------------
 // Client factory — lazy so the key is only read server-side
@@ -30,6 +33,8 @@ export interface TurnMessage {
 }
 
 export interface TurnEvaluation {
+  aiMode: AiMode;
+  fallbackReason: string | null;
   score: number;
   dimensions: { label: string; value: number }[];
   observation: string;
@@ -61,14 +66,20 @@ const COUNTERPART: Record<string, string> = {
  * Generate the next AI question in the rehearsal using GPT-4o-mini.
  * Server-only — called from API routes or Server Components.
  */
-export async function getAIPrompt(
+export interface AiPromptResult {
+  prompt: string;
+  aiMode: AiMode;
+  fallbackReason: string | null;
+}
+
+export async function getAIPromptWithMode(
   scenarioId: string,
   context: string | null,
   goal: string | null,
   difficulty: number,
   turns: TurnMessage[],
   isFirstQuestion: boolean
-): Promise<string> {
+): Promise<AiPromptResult> {
   const scenario = getScenario(scenarioId);
   const tone = DIFFICULTY_TONE[difficulty] ?? DIFFICULTY_TONE[3];
   const counterpart = COUNTERPART[scenarioId] ?? "counterpart";
@@ -105,13 +116,31 @@ export async function getAIPrompt(
     });
 
     const text = result.choices[0]?.message?.content?.trim();
-    if (text) return text;
+    if (text) return { prompt: text, ...aiModeFields("live") };
     throw new Error("Empty OpenAI response");
   } catch {
-    // Graceful fallback — mock engine keeps the room functional
+    // Disclosed fallback: sample questions, never presented as live AI.
+    logAiFallback("prompt", process.env.OPENAI_API_KEY ? "openai_error" : "missing_key");
     const aiTurnIndex = turns.filter((t) => t.role === "ai").length;
-    return getNextAIResponse(scenarioId, aiTurnIndex);
+    return {
+      prompt: getNextAIResponse(scenarioId, aiTurnIndex),
+      ...aiModeFields("mock"),
+    };
   }
+}
+
+export async function getAIPrompt(
+  scenarioId: string,
+  context: string | null,
+  goal: string | null,
+  difficulty: number,
+  turns: TurnMessage[],
+  isFirstQuestion: boolean
+): Promise<string> {
+  const result = await getAIPromptWithMode(
+    scenarioId, context, goal, difficulty, turns, isFirstQuestion
+  );
+  return result.prompt;
 }
 
 /**
@@ -119,12 +148,12 @@ export async function getAIPrompt(
  * but narrows toward the dimension that slipped. Returns null on failure so
  * the caller can fall back to the mock engine.
  */
-export async function getDrillPrompt(
+export async function getDrillPromptWithMode(
   scenarioId: string,
   originalPrompt: string,
   originalResponse: string,
   weakness: string
-): Promise<string | null> {
+): Promise<AiPromptResult | null> {
   const scenario = getScenario(scenarioId);
   const counterpart = COUNTERPART[scenarioId] ?? "counterpart";
 
@@ -148,10 +177,25 @@ export async function getDrillPrompt(
       max_tokens: 120,
       temperature: 0.85,
     });
-    return result.choices[0]?.message?.content?.trim() ?? null;
+    const text = result.choices[0]?.message?.content?.trim();
+    if (!text) throw new Error("Empty OpenAI response");
+    return { prompt: text, ...aiModeFields("live") };
   } catch {
+    logAiFallback("drill_prompt", process.env.OPENAI_API_KEY ? "openai_error" : "missing_key");
     return null;
   }
+}
+
+export async function getDrillPrompt(
+  scenarioId: string,
+  originalPrompt: string,
+  originalResponse: string,
+  weakness: string
+): Promise<string | null> {
+  const result = await getDrillPromptWithMode(
+    scenarioId, originalPrompt, originalResponse, weakness
+  );
+  return result?.prompt ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -267,13 +311,15 @@ export async function evaluateTurn(
     }
 
     return {
+      ...aiModeFields("live"),
       score: clamp(parsed.score),
       dimensions,
       observation: String(parsed.observation),
       dimension: String(parsed.dimension ?? dimensions[0]?.label ?? "Specificity"),
     };
   } catch {
-    // Fallback to mock so reflection never breaks
+    // Disclosed fallback: heuristic estimate, not an AI evaluation.
+    logAiFallback("evaluate", process.env.OPENAI_API_KEY ? "openai_error" : "missing_key");
     const mock = evaluateMoment(response);
     // Synthesise the five dimensions from the mock score
     const base = mock.score;
@@ -283,6 +329,7 @@ export async function evaluateTurn(
     ];
     const clamp = (n: number) => Math.min(100, Math.max(0, Math.round(n)));
     return {
+      ...aiModeFields("mock"),
       ...mock,
       dimensions: offsets.map(([label, off]) => ({
         label,
